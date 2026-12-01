@@ -35,7 +35,7 @@ export const Route = createFileRoute("/analyza")({
       {
         name: "description",
         content:
-          "Fundamental score from real data (CFTC COT, BIS rates, World Bank) and seasonality.",
+          "Fundamental score from real data (CFTC COT, FRED rates, World Bank) and seasonality.",
       },
       { property: "og:title", content: "AI market analysis — MARKETMIND" },
       {

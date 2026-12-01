@@ -1,5 +1,5 @@
-// Real market data: CFTC (COT), BIS (central bank rates),
-// World Bank (inflation, GDP), Yahoo Finance (prices -> seasonality, S&D zones).
+// Real market data: CFTC (COT),
+// World Bank (inflation, GDP), FRED (policy rates, prices -> seasonality, trend, S&D zones).
 // Optionally FRED (if a valid FRED_API_KEY is set) for monthly US inflation.
 
 import type { FundamentCategory, FundamentRow } from "./mock-data";
@@ -207,30 +207,44 @@ function cotStats(rows: CotRow[] | undefined) {
 }
 
 /* ------------------------------------------------------------------ */
-/* BIS — central bank rates                                       */
+/* FRED — central bank policy rates and prices (public CSV, no key)  */
 /* ------------------------------------------------------------------ */
 
-async function fetchPolicyRates(): Promise<Record<string, number>> {
-  const areas = Object.values(CCY).map((c) => c.bis).join("+");
-  const url = `https://stats.bis.org/api/v2/data/dataflow/BIS/WS_CBPOL/1.0/M.${areas}?lastNObservations=1`;
-  const data = await getJson<any>(url, {
-    Accept: "application/vnd.sdmx.data+json;version=1.0.0",
-  });
-  const out: Record<string, number> = {};
+const FRED_RATE: Record<Ccy, string> = {
+  USD: "DFF", EUR: "ECBDFR", GBP: "IRSTCI01GBM156N", JPY: "IRSTCI01JPM156N",
+  CHF: "IRSTCI01CHM156N", AUD: "IRSTCI01AUM156N", CAD: "IRSTCI01CAM156N", NZD: "IR3TIB01NZM156N",
+};
+
+type FredObs = { date: string; v: number };
+
+async function fetchFredSeries(id: string, start: string): Promise<FredObs[]> {
+  const url = `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${encodeURIComponent(id)}&cosd=${start}`;
   try {
-    const dims = data.data.structure.dimensions.series;
-    const refIdx = dims.findIndex((d: any) => d.id === "REF_AREA");
-    const values = dims[refIdx].values.map((v: any) => v.id as string);
-    const series = data.data.dataSets[0].series as Record<string, any>;
-    for (const [key, val] of Object.entries(series)) {
-      const parts = key.split(":").map(Number);
-      const area = values[parts[refIdx]];
-      const obs = Object.values(val.observations)[0] as any[];
-      out[area] = Number(obs[0]);
+    const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    if (!res.ok) return [];
+    const text = await res.text();
+    const out: FredObs[] = [];
+    for (const line of text.split("\n").slice(1)) {
+      const [date, raw] = line.trim().split(",");
+      const v = Number(raw);
+      if (date && raw && raw !== "." && Number.isFinite(v)) out.push({ date, v });
     }
+    return out;
   } catch {
-    /* empty = fallback */
+    return [];
   }
+}
+
+/** Latest policy rate per currency, keyed by currency code. */
+async function fetchPolicyRates(): Promise<Record<string, number>> {
+  const start = new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10);
+  const ccys = Object.keys(FRED_RATE) as Ccy[];
+  const rows = await Promise.all(ccys.map((c) => fetchFredSeries(FRED_RATE[c], start)));
+  const out: Record<string, number> = {};
+  ccys.forEach((c, i) => {
+    const last = rows[i].at(-1);
+    if (last) out[c] = last.v;
+  });
   return out;
 }
 
@@ -259,33 +273,36 @@ async function fetchWorldBank(indicator: string): Promise<Record<string, { v: nu
 
 
 
-/** Monthly US inflation from FRED, if a valid key is available. */
+/** Monthly US inflation (CPI y/y) from FRED. */
 async function fetchFredCpi(): Promise<{ v: number; date: string } | null> {
-  const key = process.env["FRED_API_KEY"];
-  if (!key) return null;
-  const url = `https://api.stlouisfed.org/fred/series/observations?series_id=CPIAUCSL&units=pc1&api_key=${key}&file_type=json&sort_order=desc&limit=1`;
-  const data = await getJson<any>(url);
-  const obs = data?.observations?.[0];
-  if (!obs || obs.value === ".") return null;
-  return { v: Number(obs.value), date: obs.date };
+  const start = new Date(Date.now() - 800 * 86400000).toISOString().slice(0, 10);
+  const obs = await fetchFredSeries("CPIAUCSL", start);
+  if (obs.length < 13) return null;
+  const last = obs[obs.length - 1];
+  const yearAgo = obs[obs.length - 13];
+  return { v: Math.round(((last.v / yearAgo.v - 1) * 100) * 100) / 100, date: last.date };
 }
 
 /* ------------------------------------------------------------------ */
-/* Yahoo Finance — ceny                                                */
+/* FRED — prices                                                       */
 /* ------------------------------------------------------------------ */
 
 type Bar = { t: number; o: number; h: number; l: number; c: number };
 
-async function fetchBars(symbol: string, range: string, interval: string): Promise<Bar[]> {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${interval}`;
-  const data = await getJson<any>(url);
-  const res = data?.chart?.result?.[0];
-  if (!res) return [];
-  const q = res.indicators.quote[0];
+/** Builds bars from FRED closes. interval "1d" = daily, "1mo" = month-end closes. */
+async function fetchBars(id: string, years: number, interval: "1d" | "1mo", invert = false): Promise<Bar[]> {
+  const start = new Date(Date.now() - years * 365.25 * 86400000).toISOString().slice(0, 10);
+  let obs = await fetchFredSeries(id, start);
+  if (invert) obs = obs.map((o) => ({ date: o.date, v: 1 / o.v }));
+  if (interval === "1mo") {
+    const byMonth = new Map<string, FredObs>();
+    for (const o of obs) byMonth.set(o.date.slice(0, 7), o);
+    obs = [...byMonth.values()];
+  }
   const out: Bar[] = [];
-  (res.timestamp as number[]).forEach((t, i) => {
-    if (q.close[i] == null || q.open[i] == null) return;
-    out.push({ t, o: q.open[i], h: q.high[i], l: q.low[i], c: q.close[i] });
+  obs.forEach((o, i) => {
+    const prev = i > 0 ? obs[i - 1].v : o.v;
+    out.push({ t: Date.parse(o.date + "T00:00:00Z") / 1000, o: prev, h: o.v, l: o.v, c: o.v });
   });
   return out;
 }
@@ -316,8 +333,8 @@ function zonesFrom(bars: Bar[], pair: string, digits: number) {
     const isHigh = left.every((x) => x.h < c.h) && right.every((x) => x.h < c.h);
     const isLow = left.every((x) => x.l > c.l) && right.every((x) => x.l > c.l);
     if (!isHigh && !isLow) continue;
-    const from = isHigh ? Math.max(c.o, c.c) : c.l;
-    const to = isHigh ? c.h : Math.min(c.o, c.c);
+    const from = isHigh ? Math.min(c.o, c.c) : c.l;
+    const to = isHigh ? c.h : Math.max(c.o, c.c);
     const tested = bars.slice(i + 1).some((x) => x.h >= from && x.l <= to);
     const dist = Math.abs(((isHigh ? to : from) - last) / last) * 100;
     out.push({
@@ -424,23 +441,21 @@ async function buildFresh(): Promise<MarketAnalysis> {
     fetchWorldBank("FP.CPI.TOTL.ZG"),
     fetchWorldBank("NY.GDP.MKTP.KD.ZG"),
   ]);
-  const [goldMonthly, eurBars, jpyBars, gbpBars, goldBars] = await Promise.all([
-    fetchBars("GC=F", "15y", "1mo"),
-    fetchBars("EURUSD=X", "6mo", "1d"),
-    fetchBars("USDJPY=X", "6mo", "1d"),
-    fetchBars("GBPUSD=X", "6mo", "1d"),
-    fetchBars("GC=F", "6mo", "1d"),
+  const [spxMonthly, eurBars, jpyBars, gbpBars] = await Promise.all([
+    fetchBars("SP500", 11, "1mo"),
+    fetchBars("DEXUSEU", 0.5, "1d"),
+    fetchBars("DEXJPUS", 0.5, "1d"),
+    fetchBars("DEXUSUK", 0.5, "1d"),
   ]);
 
 
   const warnings: string[] = [];
   if (cot.size === 0) warnings.push("Could not load CFTC COT data.");
-  if (Object.keys(rates).length === 0) warnings.push("Could not load BIS rates.");
+  if (Object.keys(rates).length === 0) warnings.push("Could not load FRED policy rates.");
   if (Object.keys(cpi).length === 0) warnings.push("Could not load World Bank inflation.");
-  if (!fredCpi && process.env["FRED_API_KEY"])
-    warnings.push("FRED key is not working — using annual World Bank inflation.");
+  if (!fredCpi) warnings.push("Could not load FRED CPI — using annual World Bank inflation.");
 
-  const rateOf = (c: Ccy) => rates[CCY[c].bis];
+  const rateOf = (c: Ccy) => rates[c];
   const inflOf = (c: Ccy) => {
     if (c === "USD" && fredCpi) return { v: fredCpi.v, year: fredCpi.date.slice(0, 7) };
     return cpi[CCY[c].wb];
@@ -509,8 +524,8 @@ async function buildFresh(): Promise<MarketAnalysis> {
           label: "Interest rate (differential)",
           value: rb != null && rq != null ? `${rb.toFixed(2)} % − ${rq.toFixed(2)} %` : "n/a",
           score: r1(rateScore),
-          source: `BIS Policy Rates — ${CCY[b].bank} vs. ${CCY[q].bank}`,
-          updated: "latest monthly BIS record",
+          source: `FRED Policy Rates — ${CCY[b].bank} vs. ${CCY[q].bank}`,
+          updated: "latest FRED record",
           note: "A positive rate differential supports the base currency (carry).",
         },
         {
@@ -588,7 +603,7 @@ async function buildFresh(): Promise<MarketAnalysis> {
           label: "US real rate",
           value: `${real.toFixed(2)} % (${usRate.toFixed(2)} − ${usInfl.toFixed(1)})`,
           score: r1(rateScore),
-          source: "BIS Policy Rates + inflation (World Bank/FRED)",
+          source: "FRED policy rates + inflation (World Bank/FRED)",
           updated: "latest available record",
           note:
             item.kind === "commodity"
@@ -625,7 +640,7 @@ async function buildFresh(): Promise<MarketAnalysis> {
     };
   }
 
-  // ---- Extended factors (OECD, Yahoo, CFTC retail) ----
+  // ---- Extended factors (OECD, FRED, CFTC retail) ----
   try {
     await enrichFactors(fundament, details, cot, {
       rate: rateOf,
@@ -656,15 +671,14 @@ async function buildFresh(): Promise<MarketAnalysis> {
 
   // ---- Seasonality and zones ----
   const seasonality =
-    goldMonthly.length > 24
-      ? seasonalityFrom(goldMonthly)
+    spxMonthly.length > 24
+      ? seasonalityFrom(spxMonthly)
       : SK_MONTHS.map((month) => ({ month, value: 0 }));
 
   const zones = [
     ...zonesFrom(eurBars, "EURUSD", 5),
     ...zonesFrom(jpyBars, "USDJPY", 3),
     ...zonesFrom(gbpBars, "GBPUSD", 5),
-    ...zonesFrom(goldBars, "XAUUSD", 2),
   ];
 
   const data: MarketAnalysis = {
@@ -674,14 +688,14 @@ async function buildFresh(): Promise<MarketAnalysis> {
     details,
     cotSummary,
     seasonality,
-    seasonalityNote: `Average monthly change of XAUUSD (COMEX GC futures) over ${Math.round(goldMonthly.length / 12)} years — source Yahoo Finance.`,
+    seasonalityNote: `Average monthly change of the S&P 500 over ${Math.round(spxMonthly.length / 12)} years — source FRED.`,
     zones,
     sources: [
       "CFTC — Commitments of Traders (publicreporting.cftc.gov)",
-      "BIS — Central bank policy rates (stats.bis.org)",
+      "FRED — Central bank policy rates (fred.stlouisfed.org)",
       "World Bank — inflation and GDP growth (api.worldbank.org)",
       fredCpi ? "FRED — CPIAUCSL" : null,
-      "Yahoo Finance — prices for seasonality and S&D zones",
+      "FRED — prices for seasonality, trend and S&D zones",
     ].filter(Boolean) as string[],
     warnings,
   };
@@ -742,9 +756,9 @@ function seriesBy(obs: OecdObs[], measure?: string) {
 type PriceStats = { trend: number; season: number; years: number };
 
 async function priceStats(symbol: string, invert = false): Promise<PriceStats | null> {
-  const bars = await fetchBars(symbol, "10y", "1mo");
+  const bars = await fetchBars(symbol, 10, "1mo", invert);
   if (bars.length < 24) return null;
-  const closes = bars.map((b) => (invert ? 1 / b.c : b.c));
+  const closes = bars.map((b) => b.c);
   const last = closes[closes.length - 1];
   const sma = closes.slice(-10).reduce((a, b) => a + b, 0) / Math.min(10, closes.length);
   const month = new Date().getUTCMonth();
@@ -760,14 +774,16 @@ async function priceStats(symbol: string, invert = false): Promise<PriceStats | 
   };
 }
 
-const CCY_YAHOO: Record<Exclude<Ccy, "USD">, [string, boolean]> = {
-  EUR: ["EURUSD=X", false], GBP: ["GBPUSD=X", false], AUD: ["AUDUSD=X", false],
-  NZD: ["NZDUSD=X", false], JPY: ["JPY=X", true], CHF: ["CHF=X", true], CAD: ["CAD=X", true],
+// FRED price series: [series id, invert to get USD per unit of currency]
+const CCY_FRED: Record<Exclude<Ccy, "USD">, [string, boolean]> = {
+  EUR: ["DEXUSEU", false], GBP: ["DEXUSUK", false], AUD: ["DEXUSAL", false],
+  NZD: ["DEXUSNZ", false], JPY: ["DEXJPUS", true], CHF: ["DEXSZUS", true], CAD: ["DEXCAUS", true],
 };
-const NONFX_YAHOO: Record<string, string> = {
-  XAUUSD: "GC=F", XAGUSD: "SI=F", XPTUSD: "PL=F", COPPER: "HG=F", "WTI (US Oil)": "CL=F",
-  NATGAS: "NG=F", WHEAT: "ZW=F", "US500 (S&P 500)": "^GSPC", "US100 (Nasdaq)": "^NDX",
-  "US30 (Dow)": "^DJI", "US2000 (Russell)": "^RUT", BTCUSD: "BTC-USD", "US_DXY (Dollar index)": "DX-Y.NYB",
+// FRED has no gold/silver/platinum or Russell price series; those show n/a.
+const NONFX_FRED: Record<string, string> = {
+  COPPER: "PCOPPUSDM", "WTI (US Oil)": "DCOILWTICO", NATGAS: "DHHNGSP", WHEAT: "PWHEAMTUSDM",
+  "US500 (S&P 500)": "SP500", "US100 (Nasdaq)": "NASDAQ100", "US30 (Dow)": "DJIA",
+  BTCUSD: "CBBTCUSD", "US_DXY (Dollar index)": "DTWEXBGS",
 };
 
 async function batched<T, R>(items: T[], size: number, fn: (t: T) => Promise<R>): Promise<R[]> {
@@ -792,12 +808,12 @@ async function enrichFactors(
   const unemp = seriesBy(une);
   const retail = seriesBy(kei);
 
-  const ccyList = Object.keys(CCY_YAHOO) as Exclude<Ccy, "USD">[];
-  const ccyStats = await batched(ccyList, 4, (c) => priceStats(CCY_YAHOO[c][0], CCY_YAHOO[c][1]));
+  const ccyList = Object.keys(CCY_FRED) as Exclude<Ccy, "USD">[];
+  const ccyStats = await batched(ccyList, 4, (c) => priceStats(CCY_FRED[c][0], CCY_FRED[c][1]));
   const px: Partial<Record<Ccy, PriceStats>> = { USD: { trend: 0, season: 0, years: 10 } };
   ccyList.forEach((c, i) => { if (ccyStats[i]) px[c] = ccyStats[i]!; });
-  const nonFxNames = Object.keys(NONFX_YAHOO);
-  const nfStats = await batched(nonFxNames, 4, (n) => priceStats(NONFX_YAHOO[n]));
+  const nonFxNames = Object.keys(NONFX_FRED);
+  const nfStats = await batched(nonFxNames, 4, (n) => priceStats(NONFX_FRED[n]));
   const pxNon: Record<string, PriceStats> = {};
   nonFxNames.forEach((n, i) => { if (nfStats[i]) pxNon[n] = nfStats[i]!; });
 
@@ -815,7 +831,7 @@ async function enrichFactors(
     const core: Factor[] = [
       { key: "cot", label: "COT", value: "Non-commercial net", score: row.cotScore, source: "CFTC COT" },
       { key: "gdp", label: "GDP", value: row.gdp, score: row.gdpScore, source: "World Bank" },
-      { key: "rates", label: "Interest rates", value: row.rate, score: row.rateScore, source: "BIS policy rates" },
+      { key: "rates", label: "Interest rates", value: row.rate, score: row.rateScore, source: "FRED policy rates" },
       { key: "infl", label: "Inflation", value: row.infl, score: row.inflScore, source: "World Bank / FRED" },
     ];
     const all = [...core, ...extra].map((x) => ({ ...x, score: r1(clamp(x.score)) }));
@@ -848,8 +864,8 @@ async function enrichFactors(
     const rpB = retailPos(cot.get(CCY[b].cot)), rpQ = retailPos(cot.get(CCY[q].cot));
     const rp = diffNum(rpB, rpQ);
     finalize(row, [
-      { key: "season", label: "Seasonality", value: se == null ? "n/a" : `${f(se, 2)} % avg this month`, score: se == null ? 0 : se * 4, source: `Yahoo Finance — ${px[b]?.years ?? px[q]?.years ?? 10}y monthly` },
-      { key: "trend", label: "Trend", value: tr == null ? "n/a" : `${f(tr, 2)} % vs 10M avg`, score: tr == null ? 0 : tr * 2, source: "Yahoo Finance — price vs 10-month SMA" },
+      { key: "season", label: "Seasonality", value: se == null ? "n/a" : `${f(se, 2)} % avg this month`, score: se == null ? 0 : se * 4, source: `FRED — ${px[b]?.years ?? px[q]?.years ?? 10}y monthly` },
+      { key: "trend", label: "Trend", value: tr == null ? "n/a" : `${f(tr, 2)} % vs 10M avg`, score: tr == null ? 0 : tr * 2, source: "FRED — price vs 10-month SMA" },
       { key: "retail", label: "Retail Sales", value: rs == null ? "n/a" : `${f(retail[area(b)]?.last)} / ${f(retail[area(q)]?.last)} % y/y`, score: rs == null ? 0 : rs * 1.5, source: "OECD KEI — retail trade volume" },
       { key: "retailpos", label: "Retail positioning", value: rp == null ? "n/a" : `${f((rpB ?? 0) * 100)} / ${f((rpQ ?? 0) * 100)} % OI`, score: rp == null ? 0 : -rp * 25, source: "CFTC non-reportables (contrarian)" },
       { key: "mpmi", label: "mPMI", value: mp == null ? "n/a" : `${f(bci[area(b)]?.last)} / ${f(bci[area(q)]?.last)}`, score: mp == null ? 0 : mp * 3, source: "OECD business confidence (manufacturing)" },
@@ -869,8 +885,8 @@ async function enrichFactors(
     const ue = unemp[us];
     const rp = retailPos(cot.get(item.cot));
     finalize(row, [
-      { key: "season", label: "Seasonality", value: p ? `${f(p.season, 2)} % avg this month` : "n/a", score: p ? p.season * 3 : 0, source: `Yahoo Finance — ${p?.years ?? 10}y monthly` },
-      { key: "trend", label: "Trend", value: p ? `${f(p.trend, 2)} % vs 10M avg` : "n/a", score: p ? p.trend * 1.2 : 0, source: "Yahoo Finance — price vs 10-month SMA" },
+      { key: "season", label: "Seasonality", value: p ? `${f(p.season, 2)} % avg this month` : "n/a", score: p ? p.season * 3 : 0, source: `FRED — ${p?.years ?? 10}y monthly` },
+      { key: "trend", label: "Trend", value: p ? `${f(p.trend, 2)} % vs 10M avg` : "n/a", score: p ? p.trend * 1.2 : 0, source: "FRED — price vs 10-month SMA" },
       { key: "retail", label: "Retail Sales", value: rsv == null ? "n/a" : `US ${f(rsv)} % y/y`, score: rsv == null ? 0 : (rsv - 2) * 1.5 * growthSign, source: "OECD KEI — US retail trade volume" },
       { key: "retailpos", label: "Retail positioning", value: rp == null ? "n/a" : `${f(rp * 100)} % OI`, score: rp == null ? 0 : -rp * 25, source: "CFTC non-reportables (contrarian)" },
       { key: "mpmi", label: "mPMI", value: bci[us] ? `US ${f(bci[us].last)}` : "n/a", score: bci[us] ? (bci[us].last - 100) * 4 * growthSign : 0, source: "OECD business confidence (manufacturing)" },

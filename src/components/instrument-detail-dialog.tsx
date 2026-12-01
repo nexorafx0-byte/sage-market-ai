@@ -339,7 +339,7 @@ export function InstrumentDetailDialog({
           </div>
           <DialogDescription className="sr-only">
             {isReal
-              ? "Real data: BIS (rates), World Bank (inflation, GDP) and CFTC COT (Non-Commercial, Commercial, Retail)."
+              ? "Real data: FRED (rates, prices), World Bank (inflation, GDP) and CFTC COT (Non-Commercial, Commercial, Retail)."
               : "Breakdown of macroeconomic data and COT positioning (Non-Commercial, Commercial, Retail)."}
           </DialogDescription>
         </DialogHeader>

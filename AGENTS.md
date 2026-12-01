@@ -11,3 +11,5 @@
 Instrument detail uses a full-viewport Radix dialog with internal scrolling and dismissal controls, preserving analysis filters and scroll position on return.
 
 Homepage feature descriptions and usage guides live in HomepageGuide and HomepageWorkflow, keeping the landing route focused on page composition.
+
+- Fundamental analysis (src/lib/real-market.server.ts) gets policy rates, US CPI and prices from FRED public CSV (fredgraph.csv, no key); Yahoo Finance and BIS are not used there. Why: user chose FRED as the source, and the API key was invalid.
