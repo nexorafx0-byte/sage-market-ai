@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import overview from "@/assets/marketmind-overview.asset.json";
 import seasonality from "@/assets/marketmind-seasonality.asset.json";
-import factors from "@/assets/marketmind-factors.asset.json";
 
 type Tool = {
   title: string;
