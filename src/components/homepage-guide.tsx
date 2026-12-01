@@ -25,7 +25,7 @@ const tools: Tool[] = [
     description: "Compare recurring patterns across the year using historical daily closing prices. The side table shows returns, winning years, gains, losses and risk statistics.",
     steps: ["Open Seasonality in AI market analysis or inside an instrument detail.", "Choose the symbol and a 5, 10, 15 or 20-year window. Check how many years of data are actually available.", "Drag across the chart or enter From / To dates. The side table recalculates for that period. Toggle Detrending to compare the seasonal shape without the long-term trend."],
     note: "Winning trades means positive historical yearly windows, not the chance of your next trade winning. Past performance does not guarantee future returns." },
-  { title: "Fundamental Score", category: "SUPPORT VS. PRESSURE", icon: BarChart3, to: "/analyza", image: factors.url,
+  { title: "Fundamental Score", category: "SUPPORT VS. PRESSURE", icon: BarChart3, to: "/analyza",
     description: "A whole-number rating from −10 to +10 brings together available factors: COT, GDP, seasonality, trend, retail sales and positioning, mPMI, sPMI, rates, inflation and employment.",
     steps: ["Compare instrument scores in Fundament, then open a card.", "Read Score overview for individual ratings, economic values and their sources.", "Positive scores lean toward support; negative scores lean toward pressure. Look for agreement or conflict between the factors."],
     note: "A score is not a probability or an entry signal. Missing values are shown as unavailable; some economic indicators use proxies." },
