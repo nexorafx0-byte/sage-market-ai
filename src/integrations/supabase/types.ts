@@ -23,6 +23,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           api_token?: string | null
@@ -58,6 +59,7 @@ export type Database = {
           report: Json | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           generated_at?: string | null
           lease_until?: string
@@ -80,48 +82,49 @@ export type Database = {
         Row: {
           created_at: string
           data_mode: string
-          drawings: Json
+          drawings: NonNullable<Json>
           id: string
           name: string
           notes: string
           replay_index: number
-          settings: Json
-          stats: Json
+          settings: NonNullable<Json>
+          stats: NonNullable<Json>
           symbol: string
           timeframe: string
-          trades: Json
+          trades: NonNullable<Json>
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           data_mode?: string
-          drawings?: Json
+          drawings?: NonNullable<Json>
           id?: string
           name?: string
           notes?: string
           replay_index?: number
-          settings?: Json
-          stats?: Json
+          settings?: NonNullable<Json>
+          stats?: NonNullable<Json>
           symbol: string
           timeframe: string
-          trades?: Json
+          trades?: NonNullable<Json>
           updated_at?: string
           user_id: string
         }
         Update: {
           created_at?: string
           data_mode?: string
-          drawings?: Json
+          drawings?: NonNullable<Json>
           id?: string
           name?: string
           notes?: string
           replay_index?: number
-          settings?: Json
-          stats?: Json
+          settings?: NonNullable<Json>
+          stats?: NonNullable<Json>
           symbol?: string
           timeframe?: string
-          trades?: Json
+          trades?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -154,6 +157,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id?: string | null
           created_at?: string
@@ -224,6 +228,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name?: string | null
@@ -264,6 +269,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_login?: string | null
           balance?: number
@@ -317,7 +323,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      claim_ai_bias: { Args: never; Returns: boolean }
+      claim_ai_bias: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
     Enums: {
       account_connection_status: "manual" | "pending" | "connected" | "error"
