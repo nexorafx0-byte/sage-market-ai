@@ -30,7 +30,19 @@ type Props = {
   onCreateDrawing: (drawing: Omit<Drawing, "id">) => void;
 };
 
-const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const token = (name: string) => {
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  if (!raw) return "rgba(0,0,0,0)";
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return raw;
+  ctx.clearRect(0, 0, 1, 1);
+  ctx.fillStyle = raw;
+  ctx.fillRect(0, 0, 1, 1);
+  const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+  return `rgba(${r}, ${g}, ${b}, ${((a ?? 255) / 255).toFixed(3)})`;
+};
 
 export default function BacktestChart({ candles, symbol, trades, drawings, tool, levels, datasetKey, onCreateDrawing }: Props) {
   const holder = useRef<HTMLDivElement>(null);
