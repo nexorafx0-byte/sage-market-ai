@@ -83,31 +83,6 @@ const ScoreSpark = memo(function ScoreSparkInner({ pair, score }: { pair: string
   );
 });
 
-function FactorBars({ score }: { score: number | null }) {
-  // 3 red bars (bearish) + 3 green bars (bullish); filled according to strength.
-  const lvl = score == null ? 0 : Math.min(3, Math.ceil(Math.abs(score) / 3.34));
-  const heights = [6, 9, 12];
-  return (
-    <span className="flex shrink-0 items-end gap-[2px]" aria-label={score == null ? "no data" : `score ${score}`}>
-      {[2, 1, 0].map((i) => (
-        <span
-          key={`b${i}`}
-          style={{ height: heights[2 - i], animationDelay: `${(2 - i) * 70}ms` }}
-          className={`fx-bar w-[3px] rounded-sm ${score != null && score < 0 && i < lvl ? "bg-destructive" : "bg-destructive/20"}`}
-        />
-      ))}
-      <span className="w-1" />
-      {[0, 1, 2].map((i) => (
-        <span
-          key={`g${i}`}
-          style={{ height: heights[i], animationDelay: `${(i + 3) * 70}ms` }}
-          className={`fx-bar w-[3px] rounded-sm ${score != null && score > 0 && i < lvl ? "bg-success" : "bg-success/20"}`}
-        />
-      ))}
-    </span>
-  );
-}
-
 function RowCard({ r, onOpen }: { r: FundamentRow; onOpen: (r: FundamentRow) => void }) {
   return (
     <button
@@ -136,39 +111,6 @@ function RowCard({ r, onOpen }: { r: FundamentRow; onOpen: (r: FundamentRow) => 
         <ScoreSpark pair={r.pair} score={r.score} />
       </div>
 
-      {r.factors?.length ? (
-        <div className="mt-3 grid grid-cols-2 gap-1.5">
-          {r.factors.map((f) => {
-            const score = f.value.startsWith("n/a") ? null : f.score;
-            return (
-              <div
-                key={f.key}
-                className="rounded-md border border-border/60 bg-background/40 px-2 py-1.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-[11px]">{f.label}</span>
-                  <FactorBars score={score} />
-                </div>
-                <div className="mt-1 font-mono text-[11px] font-medium leading-tight">
-                  <span className={score == null ? "text-muted-foreground" : score >= 0 ? "text-success" : "text-destructive"}>
-                    {f.value}
-                  </span>
-                </div>
-                <div className="mt-0.5 truncate text-[9px] uppercase tracking-wide text-muted-foreground">
-                  {f.source}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-muted-foreground">
-          <span>Rate {r.rateScore}</span>
-          <span>Inflation {r.inflScore}</span>
-          <span>GDP {r.gdpScore}</span>
-          <span>COT {r.cotScore}</span>
-        </div>
-      )}
     </button>
   );
 }
