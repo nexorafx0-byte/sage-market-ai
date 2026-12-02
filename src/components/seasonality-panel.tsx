@@ -39,7 +39,7 @@ const isoToIdx = (iso: string) => {
 };
 
 export function SeasonalityPanel({ initialSymbol }: { initialSymbol?: string } = {}) {
-  const [symbol, setSymbol] = useState<string>(initialSymbol && SEASONALITY_SYMBOLS.some((s) => s.id === initialSymbol) ? initialSymbol : "XAUUSD");
+  const [symbol, setSymbol] = useState<string>(initialSymbol && SEASONALITY_SYMBOLS.some((s) => s.id === initialSymbol) ? initialSymbol : "EURUSD");
   const [years, setYears] = useState<number>(10);
   const [detrend, setDetrend] = useState(true);
   const [range, setRange] = useState<{ start: number; end: number } | null>(null);

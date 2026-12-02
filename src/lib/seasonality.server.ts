@@ -1,4 +1,4 @@
-// Real seasonality from daily prices (Yahoo Finance) for 5 / 10 / 15 / 20-year windows.
+// Real seasonality from daily prices (FRED public CSV, no key) for 5 / 10 / 15 / 20-year windows.
 
 import { SEASONALITY_SYMBOLS } from "./seasonality-types";
 import type { SeasonalPoint, SeasonalityResult } from "./seasonality-types";
@@ -23,32 +23,62 @@ type Bar = { t: number; c: number };
 const cache = new Map<string, { at: number; data: Bar[] }>();
 const TTL = 1000 * 60 * 60 * 6;
 
-async function fetchDaily(symbol: string): Promise<Bar[]> {
-  const hit = cache.get(symbol);
-  if (hit && Date.now() - hit.at < TTL) return hit.data;
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
-    symbol,
-  )}?range=25y&interval=1d`;
+// FRED daily USD rates: [series, true when quoted as USD per unit of the currency]
+const USD_RATES: Record<string, [string, boolean]> = {
+  EUR: ["DEXUSEU", true], GBP: ["DEXUSUK", true], AUD: ["DEXUSAL", true], NZD: ["DEXUSNZ", true],
+  JPY: ["DEXJPUS", false], CHF: ["DEXSZUS", false], CAD: ["DEXCAUS", false], MXN: ["DEXMXUS", false],
+  ZAR: ["DEXSFUS", false], SEK: ["DEXSDUS", false], NOK: ["DEXNOUS", false],
+};
+
+async function fetchFred(series: string): Promise<Map<string, number>> {
+  const hit = cache.get(series);
+  if (hit && Date.now() - hit.at < TTL) return new Map(hit.data.map((b) => [new Date(b.t * 1000).toISOString().slice(0, 10), b.c]));
+  const out = new Map<string, number>();
   try {
-    const res = await fetch(url, {
-      headers: { "User-Agent": "TradingAnalyzerAI/1.0" },
+    const res = await fetch(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${encodeURIComponent(series)}`, {
       signal: AbortSignal.timeout(20000),
     });
-    if (!res.ok) return [];
-    const data = (await res.json()) as any;
-    const r = data?.chart?.result?.[0];
-    if (!r) return [];
-    const close = r.indicators?.quote?.[0]?.close ?? [];
-    const out: Bar[] = [];
-    (r.timestamp as number[]).forEach((t, i) => {
-      if (close[i] == null) return;
-      out.push({ t, c: close[i] });
-    });
-    cache.set(symbol, { at: Date.now(), data: out });
-    return out;
-  } catch {
-    return [];
+    if (!res.ok) return out;
+    const text = await res.text();
+    for (const line of text.split("\n").slice(1)) {
+      const [d, v] = line.trim().split(",");
+      const n = Number(v);
+      if (d && v && v !== "." && Number.isFinite(n) && n > 0) out.set(d, n);
+    }
+    cache.set(series, { at: Date.now(), data: [...out].map(([d, c]) => ({ t: Date.parse(d) / 1000, c })) });
+  } catch {}
+  return out;
+}
+
+// USD value of one unit of the currency, by date
+async function usdValue(ccy: string): Promise<Map<string, number> | null> {
+  if (ccy === "USD") return null;
+  const cfg = USD_RATES[ccy];
+  if (!cfg) return new Map();
+  const m = await fetchFred(cfg[0]);
+  return cfg[1] ? m : new Map([...m].map(([d, v]) => [d, 1 / v]));
+}
+
+async function fetchDaily(spec: string): Promise<Bar[]> {
+  const since = new Date(Date.now() - 26 * 365 * 86400000).toISOString().slice(0, 10);
+  let series: Map<string, number>;
+  if (spec.startsWith("FX:")) {
+    const pair = spec.slice(3);
+    const [base, quote] = await Promise.all([usdValue(pair.slice(0, 3)), usdValue(pair.slice(3, 6))]);
+    const dates = [...(base ?? quote ?? new Map()).keys()];
+    series = new Map();
+    for (const d of dates) {
+      const b = base ? base.get(d) : 1;
+      const q = quote ? quote.get(d) : 1;
+      if (b && q) series.set(d, b / q);
+    }
+  } else {
+    series = await fetchFred(spec);
   }
+  return [...series]
+    .filter(([d]) => d >= since)
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([d, c]) => ({ t: Date.parse(d) / 1000, c }));
 }
 
 function dayKey(d: Date) {
@@ -75,7 +105,7 @@ export async function buildSeasonality(
 ): Promise<SeasonalityResult | null> {
   const meta =
     SEASONALITY_SYMBOLS.find((s) => s.id === symbolId) ?? SEASONALITY_SYMBOLS[0];
-  const bars = await fetchDaily(meta.yahoo);
+  const bars = await fetchDaily(meta.fred);
   if (bars.length < 200) return null;
 
   const nowYear = new Date().getUTCFullYear();
@@ -167,7 +197,7 @@ export async function buildSeasonality(
     months,
     avgAnnual: Math.round(avgAnnual * 100) / 100,
     yearly,
-    source: `Yahoo Finance · ${meta.yahoo} · daily closing prices`,
+    source: `FRED · ${meta.fred.startsWith("FX:") ? "daily USD exchange rates" : meta.fred} · daily closing prices`,
     updatedAt: new Date().toISOString(),
   };
 }

@@ -1,5 +1,5 @@
 // Mapping of our instruments to TradingView symbols.
-import { SEASONALITY_SYMBOLS, SEASONALITY_GROUPS, type SeasonalityGroup } from "./seasonality-types";
+import { MARKET_SYMBOLS, SEASONALITY_GROUPS, type SeasonalityGroup } from "./seasonality-types";
 
 const OVERRIDES: Record<string, string> = {
   "6E": "CME:6E1!",
@@ -45,7 +45,7 @@ export type ChartInstrument = {
   group: SeasonalityGroup;
 };
 
-export const CHART_INSTRUMENTS: ChartInstrument[] = SEASONALITY_SYMBOLS.map((s) => ({
+export const CHART_INSTRUMENTS: ChartInstrument[] = MARKET_SYMBOLS.map((s) => ({
   id: s.id,
   label: s.label,
   group: s.group,
@@ -53,7 +53,7 @@ export const CHART_INSTRUMENTS: ChartInstrument[] = SEASONALITY_SYMBOLS.map((s) 
   tv: OVERRIDES[s.id] ?? `FX:${s.id}`,
 }));
 
-export const CHART_GROUPS = SEASONALITY_GROUPS;
+export const CHART_GROUPS: SeasonalityGroup[] = [...SEASONALITY_GROUPS.slice(0, 6), "Forex futures", ...SEASONALITY_GROUPS.slice(6)];
 
 export const CHART_INTERVALS = [
   { key: "5", label: "5m" },
