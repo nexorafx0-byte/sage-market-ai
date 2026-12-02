@@ -75,7 +75,7 @@ export function HomepageGuide() {
       </div>
       <div className="grid gap-5 md:grid-cols-2">
         {tools.map((tool, index) => (
-          <article key={tool.title} className={`flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card/20 ${index === 2 ? "md:col-span-2" : ""}`}>
+          <article key={tool.title} className={`flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card/20 ${index === 2 && tool.image ? "md:col-span-2" : ""}`}>
             {tool.image ? <img src={tool.image} alt={`MARKETMIND ${tool.title} — actual application view`} loading="lazy" width="1280" height={index === 2 ? 500 : 800} className={`w-full border-b border-border object-cover object-top ${index === 2 ? "aspect-[1280/500]" : "aspect-[8/5]"}`} /> : <div className="flex items-center gap-3 px-6 pt-6"><tool.icon className="h-6 w-6 text-primary" /><p className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground">{tool.category}</p></div>}
             <div className="flex flex-1 flex-col p-5 sm:p-6">
               {tool.image && <p className="mb-2 text-[10px] font-medium uppercase tracking-widest text-primary">{tool.category}</p>}
