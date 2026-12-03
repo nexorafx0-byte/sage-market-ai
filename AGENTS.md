@@ -13,4 +13,4 @@ Instrument detail uses a full-viewport Radix dialog with internal scrolling and 
 Homepage feature descriptions and usage guides live in HomepageGuide and HomepageWorkflow, keeping the landing route focused on page composition.
 
 - Fundamental analysis (src/lib/real-market.server.ts) gets policy rates, US CPI and prices from FRED public CSV (fredgraph.csv, no key); Yahoo Finance and BIS are not used there. Why: user chose FRED as the source, and the API key was invalid.
-- Seasonality (src/lib/seasonality.server.ts) uses FRED public CSV only; crosses are derived from FRED daily USD rates, and instruments without a free FRED series are excluded via MARKET_SYMBOLS.fred. Why: user wants sources that need no licence.
+- Seasonality (src/lib/seasonality.server.ts) uses key-free public CSV from FRED and the ECB; most crosses derive from FRED daily USD rates, while USDTRY and USDPLN derive from ECB daily euro reference rates. Why: every configured forex pair must be available without a market-data licence.

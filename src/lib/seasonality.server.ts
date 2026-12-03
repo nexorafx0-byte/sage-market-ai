@@ -1,4 +1,4 @@
-// Real seasonality from daily prices (FRED public CSV, no key) for 5 / 10 / 15 / 20-year windows.
+// Real seasonality from free daily prices (FRED and ECB public CSV, no key).
 
 import { SEASONALITY_SYMBOLS } from "./seasonality-types";
 import type { SeasonalPoint, SeasonalityResult } from "./seasonality-types";
@@ -59,6 +59,39 @@ async function usdValue(ccy: string): Promise<Map<string, number> | null> {
   return cfg[1] ? m : new Map([...m].map(([d, v]) => [d, 1 / v]));
 }
 
+// ECB daily reference rates: units of the currency per one euro.
+async function fetchEcb(ccy: string): Promise<Map<string, number>> {
+  const cacheKey = `ECB:${ccy}`;
+  const hit = cache.get(cacheKey);
+  if (hit && Date.now() - hit.at < TTL) {
+    return new Map(hit.data.map((b) => [new Date(b.t * 1000).toISOString().slice(0, 10), b.c]));
+  }
+  const out = new Map<string, number>();
+  try {
+    const url = `https://data-api.ecb.europa.eu/service/data/EXR/D.${ccy}.EUR.SP00.A?startPeriod=1999-01-01&format=csvdata`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+    if (!res.ok) return out;
+    const lines = (await res.text()).trim().split(/\r?\n/);
+    const headers = lines[0]?.split(",") ?? [];
+    const dateIndex = headers.indexOf("TIME_PERIOD");
+    const valueIndex = headers.indexOf("OBS_VALUE");
+    if (dateIndex < 0 || valueIndex < 0) return out;
+    for (const line of lines.slice(1)) {
+      const columns = line.split(",");
+      const d = columns[dateIndex];
+      const n = Number(columns[valueIndex]);
+      if (d && Number.isFinite(n) && n > 0) out.set(d, n);
+    }
+    cache.set(cacheKey, { at: Date.now(), data: [...out].map(([d, c]) => ({ t: Date.parse(d) / 1000, c })) });
+  } catch {}
+  return out;
+}
+
+// Units of the currency per euro; null represents EUR itself.
+async function eurRate(ccy: string): Promise<Map<string, number> | null> {
+  return ccy === "EUR" ? null : fetchEcb(ccy);
+}
+
 async function fetchDaily(spec: string): Promise<Bar[]> {
   const since = new Date(Date.now() - 26 * 365 * 86400000).toISOString().slice(0, 10);
   let series: Map<string, number>;
@@ -71,6 +104,16 @@ async function fetchDaily(spec: string): Promise<Bar[]> {
       const b = base ? base.get(d) : 1;
       const q = quote ? quote.get(d) : 1;
       if (b && q) series.set(d, b / q);
+    }
+  } else if (spec.startsWith("ECB:")) {
+    const pair = spec.slice(4);
+    const [base, quote] = await Promise.all([eurRate(pair.slice(0, 3)), eurRate(pair.slice(3, 6))]);
+    const dates = [...(base ?? quote ?? new Map()).keys()];
+    series = new Map();
+    for (const d of dates) {
+      const b = base ? base.get(d) : 1;
+      const q = quote ? quote.get(d) : 1;
+      if (b && q) series.set(d, q / b);
     }
   } else {
     series = await fetchFred(spec);
@@ -197,7 +240,9 @@ export async function buildSeasonality(
     months,
     avgAnnual: Math.round(avgAnnual * 100) / 100,
     yearly,
-    source: `FRED · ${meta.fred.startsWith("FX:") ? "daily USD exchange rates" : meta.fred} · daily closing prices`,
+    source: meta.fred.startsWith("ECB:")
+      ? "ECB · daily euro reference rates · derived cross"
+      : `FRED · ${meta.fred.startsWith("FX:") ? "daily USD exchange rates" : meta.fred} · daily closing prices`,
     updatedAt: new Date().toISOString(),
   };
 }

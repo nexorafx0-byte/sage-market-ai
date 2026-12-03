@@ -75,8 +75,8 @@ export const MARKET_SYMBOLS = [
   { id: "USDZAR", label: "USDZAR", yahoo: "USDZAR=X", group: "Exotic pairs", fred: "FX:USDZAR" },
   { id: "USDSEK", label: "USDSEK", yahoo: "USDSEK=X", group: "Exotic pairs", fred: "FX:USDSEK" },
   { id: "USDNOK", label: "USDNOK", yahoo: "USDNOK=X", group: "Exotic pairs", fred: "FX:USDNOK" },
-  { id: "USDTRY", label: "USDTRY", yahoo: "USDTRY=X", group: "Exotic pairs" },
-  { id: "USDPLN", label: "USDPLN", yahoo: "USDPLN=X", group: "Exotic pairs" },
+  { id: "USDTRY", label: "USDTRY", yahoo: "USDTRY=X", group: "Exotic pairs", fred: "ECB:USDTRY" },
+  { id: "USDPLN", label: "USDPLN", yahoo: "USDPLN=X", group: "Exotic pairs", fred: "ECB:USDPLN" },
   // ---- Forex futures (CME) ----
   { id: "6E", label: "6E — Euro FX futures", yahoo: "6E=F", group: "Forex futures" },
   { id: "6B", label: "6B — British Pound futures", yahoo: "6B=F", group: "Forex futures" },
@@ -118,7 +118,7 @@ export const MARKET_SYMBOLS = [
   id: string;
   label: string;
   yahoo: string;
-  /** FRED series id, or FX:<PAIR> built from FRED daily USD rates */
+  /** FRED series id, FX:<PAIR> from FRED USD rates, or ECB:<PAIR> from ECB euro rates */
   fred?: string;
   group: SeasonalityGroup;
 }[];

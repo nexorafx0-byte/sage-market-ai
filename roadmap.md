@@ -20,6 +20,10 @@
 - [x] Explain usage and data limitations; verify homepage links and mobile layout
 - [x] Verify Seasonality, Bank reports and Calendar in instrument detail
 
+# Seasonality coverage
+- [x] Offer all 34 configured forex pairs, adding USDTRY and USDPLN from key-free ECB daily rates
+- [x] Verify both new pairs in the browser
+
 # Backtesting Lab
 - [ ] Build responsive Backtesting Lab with market/setup controls and Lightweight Charts
 - [ ] Add separate replay and trade engines with no future-candle leakage
