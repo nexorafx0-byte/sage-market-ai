@@ -189,6 +189,14 @@ function cotWeeks(rows: CotRow[], group: "noncommercial" | "commercial" | "retai
   });
 }
 
+function cotPositions(rows: CotRow[]): InstrumentDetailReal["cot"] {
+  return {
+    noncommercial: cotWeeks(rows, "noncommercial"),
+    commercial: cotWeeks(rows, "commercial"),
+    retail: cotWeeks(rows, "retail"),
+  };
+}
+
 /** Non-commercial net position as % of open interest + percentile over available history. */
 function cotStats(rows: CotRow[] | undefined) {
   if (!rows || rows.length === 0) return null;
@@ -513,12 +521,14 @@ async function buildFresh(): Promise<MarketAnalysis> {
     const cotCcy = rowsB ? b : q;
 
     details[pair] = {
-      cotSource: `CFTC Legacy report — ${cotCcy} futures (CME/ICE)`,
-      cot: {
-        noncommercial: cotWeeks(rows, "noncommercial"),
-        commercial: cotWeeks(rows, "commercial"),
-        retail: cotWeeks(rows, "retail"),
-      },
+      cotSource: `CFTC Legacy report — ${b} and ${q} futures (CME/ICE)`,
+      cot: cotPositions(rows),
+      cotCurrencies: [b, q].map((currency) => ({
+        currency,
+        code: CCY[currency].cot,
+        source: `CFTC Legacy report — ${currency === "USD" ? "U.S. Dollar Index" : `${currency} futures`} (CME/ICE)`,
+        cot: cotPositions(cot.get(CCY[currency].cot) ?? []),
+      })),
       macro: [
         {
           label: "Interest rate (differential)",
@@ -593,11 +603,7 @@ async function buildFresh(): Promise<MarketAnalysis> {
 
     details[item.pair] = {
       cotSource: `CFTC Legacy report — ${item.pair} futures`,
-      cot: {
-        noncommercial: cotWeeks(rows, "noncommercial"),
-        commercial: cotWeeks(rows, "commercial"),
-        retail: cotWeeks(rows, "retail"),
-      },
+      cot: cotPositions(rows),
       macro: [
         {
           label: "US real rate",

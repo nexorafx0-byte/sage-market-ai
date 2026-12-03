@@ -50,6 +50,17 @@ const WEEK_DATES = [
 
 export type CotGroup = "noncommercial" | "commercial" | "retail";
 
+const FOREX_CURRENCIES = new Set([
+  "USD", "EUR", "GBP", "JPY", "CHF", "AUD", "CAD", "NZD",
+  "MXN", "ZAR", "SEK", "NOK", "TRY", "PLN",
+]);
+
+export function forexPairCurrencies(pair: string): string[] {
+  if (!/^[A-Z]{6}$/.test(pair)) return [];
+  const currencies = [pair.slice(0, 3), pair.slice(3)];
+  return currencies.every((currency) => FOREX_CURRENCIES.has(currency)) ? currencies : [];
+}
+
 export const COT_GROUPS: {
   key: CotGroup;
   label: string;
@@ -70,9 +81,9 @@ export const COT_GROUPS: {
   },
   {
     key: "retail",
-    label: "Retail",
-    desc: "Small traders (non-reportable + broker sentiment).",
-    source: "CFTC Non-reportable + retail sentiment brokerov",
+    label: "Small Traders",
+    desc: "Non-reportable positions of small traders.",
+    source: "CFTC — Legacy report, Non-reportable positions",
   },
 ];
 

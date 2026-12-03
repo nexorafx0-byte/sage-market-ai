@@ -22,9 +22,19 @@ export type MacroSourceReal = {
   note: string;
 };
 
+export type CotPositionsReal = Record<"noncommercial" | "commercial" | "retail", CotWeekReal[]>;
+
+export type CotCurrencyReal = {
+  currency: string;
+  code: string;
+  source: string;
+  cot: CotPositionsReal;
+};
+
 export type InstrumentDetailReal = {
   macro: MacroSourceReal[];
-  cot: Record<"noncommercial" | "commercial" | "retail", CotWeekReal[]>;
+  cot: CotPositionsReal;
+  cotCurrencies?: CotCurrencyReal[];
   cotSource: string;
 };
 

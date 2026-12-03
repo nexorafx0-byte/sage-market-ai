@@ -24,6 +24,11 @@
 - [x] Offer all 34 configured forex pairs, adding USDTRY and USDPLN from key-free ECB daily rates
 - [x] Verify both new pairs in the browser
 
+# COT currency breakdown
+- [ ] Show separate CFTC currency donuts for both sides of each forex pair
+- [ ] Include Commercial, Non-commercial and Small traders for each currency
+- [ ] Verify pair-specific COT data and states in the browser
+
 # Backtesting Lab
 - [ ] Build responsive Backtesting Lab with market/setup controls and Lightweight Charts
 - [ ] Add separate replay and trade engines with no future-candle leakage
