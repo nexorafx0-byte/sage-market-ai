@@ -15,6 +15,7 @@ import {
 } from "lightweight-charts";
 
 import {
+  fibonacciRetracement,
   formatPrice,
   getSymbolMeta,
   type BacktestSymbolId,
@@ -370,6 +371,43 @@ export default function BacktestChart({
           strokeDasharray="5 4"
         />
       );
+    if (drawing.type === "fibonacci") {
+      const series = seriesRef.current;
+      if (!series) return null;
+      const left = Math.min(from.x, to.x);
+      const right = Math.max(left + 1, from.x, to.x);
+      return (
+        <g key={key}>
+          {fibonacciRetracement(drawing.from.price, drawing.to.price).map(({ ratio, price }) => {
+            const y = series.priceToCoordinate(price);
+            if (y == null) return null;
+            return (
+              <g key={ratio}>
+                <line
+                  x1={left}
+                  x2={right}
+                  y1={y}
+                  y2={y}
+                  stroke={color}
+                  strokeOpacity={ratio === 0.618 ? 1 : 0.65}
+                />
+                <text
+                  x={Math.max(left + 4, 4)}
+                  y={y - 4}
+                  fill={color}
+                  fontSize={10}
+                  paintOrder="stroke"
+                  stroke="var(--background)"
+                  strokeWidth={3}
+                >
+                  {Number((ratio * 100).toFixed(1))}% · {formatPrice(price, symbol)}
+                </text>
+              </g>
+            );
+          })}
+        </g>
+      );
+    }
     if (drawing.type === "trend")
       return (
         <line
@@ -398,7 +436,7 @@ export default function BacktestChart({
   };
 
   return (
-    <div className="relative h-[420px] w-full overflow-hidden sm:h-[540px]">
+    <div className="relative h-[clamp(280px,54svh,620px)] w-full overflow-hidden">
       <div ref={holder} className="absolute inset-0" />
       <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
         <defs>
@@ -428,7 +466,7 @@ export default function BacktestChart({
               ? "Click the second point · Esc cancels"
               : tool === "horizontal" || tool === "vertical"
                 ? "Click to place the line"
-                : `Click two chart points to draw a ${tool === "trend" ? "trend line" : "zone"}`}
+                : `Click two chart points to draw a ${tool === "trend" ? "trend line" : tool === "fibonacci" ? "Fibonacci retracement" : "zone"}`}
           </span>
         </div>
       )}

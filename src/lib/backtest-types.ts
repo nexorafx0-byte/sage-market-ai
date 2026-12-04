@@ -85,13 +85,19 @@ export type SimulatedTrade = {
 };
 
 export type DrawingPoint = { time: number; price: number };
-export type DrawingType = "trend" | "zone" | "horizontal" | "vertical";
+export type DrawingType = "trend" | "fibonacci" | "zone" | "horizontal" | "vertical";
 export type Drawing = {
   id: string;
   type: DrawingType;
   from: DrawingPoint;
   to: DrawingPoint;
 };
+
+const fibonacciRatios = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1] as const;
+
+export function fibonacciRetracement(from: number, to: number) {
+  return fibonacciRatios.map((ratio) => ({ ratio, price: to + (from - to) * ratio }));
+}
 
 export type EquityPoint = { time: number; equity: number };
 
