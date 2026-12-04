@@ -7,11 +7,12 @@ import {
   Cloud,
   Eraser,
   Loader2,
+  Minus,
+  SeparatorVertical,
   MousePointer2,
   Pause,
   Play,
   RotateCcw,
-  Save,
   Trash2,
   TrendingUp,
 } from "lucide-react";
@@ -124,6 +125,9 @@ export default function BacktestingLab() {
   const [timeframe, setTimeframe] = useState<BacktestTimeframe>("M15");
   const [settings, setSettings] = useState<BacktestSettings>(() => defaultSettings());
   const [candles, setCandles] = useState<Candle[]>([]);
+  const [view, setView] = useState<"history" | "replay">("history");
+  const [loadedMarket, setLoadedMarket] = useState<HistoryConfig | null>(null);
+  const historyRequest = useRef(0);
   const [dataMode, setDataMode] = useState<DataMode>("demo");
   const [source, setSource] = useState("Waiting for historical data");
   const [notice, setNotice] = useState<string | null>(null);
@@ -147,6 +151,13 @@ export default function BacktestingLab() {
   const [draftReady, setDraftReady] = useState(false);
   const initialized = useRef(false);
 
+  const browsingHistory = view === "history";
+  const loadedSymbol = loadedMarket?.symbol ?? symbol;
+  const loadedTimeframe = loadedMarket?.timeframe ?? timeframe;
+  const datasetMatches = loadedMarket?.symbol === symbol &&
+    loadedMarket.timeframe === timeframe && loadedMarket.startDate === settings.startDate &&
+    loadedMarket.endDate === settings.endDate;
+  const tradingEnabled = !browsingHistory && !loading && datasetMatches;
   const currentCandle = candles[replayIndex] as Candle | undefined;
   const shownCandles = useMemo(() => visibleCandles(candles, replayIndex), [candles, replayIndex]);
   const openTrade = trades.find((trade) => trade.status === "open");
@@ -165,10 +176,13 @@ export default function BacktestingLab() {
   } : null;
 
   const loadHistory = useCallback(async (config: HistoryConfig, options: { reset: boolean; replayIndex?: number }) => {
+    const requestId = ++historyRequest.current;
     setLoading(true);
     setPlaying(false);
     try {
       const result = await getBacktestHistory({ data: config });
+      if (requestId !== historyRequest.current) return;
+      setLoadedMarket(config);
       setCandles(result.candles);
       setDataMode(result.mode);
       setSource(result.source);
@@ -185,12 +199,14 @@ export default function BacktestingLab() {
         setTicketTouched(false);
       }
     } catch {
+      if (requestId !== historyRequest.current) return;
+      setLoadedMarket(null);
       setCandles([]);
       setDataMode("demo");
       setNotice("Historical data could not be loaded. Check the date range and try again.");
       setSource("No candles loaded");
     } finally {
-      setLoading(false);
+      if (requestId === historyRequest.current) setLoading(false);
     }
   }, []);
 
@@ -279,14 +295,14 @@ export default function BacktestingLab() {
   }, [candles, replayIndex, settings]);
 
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || browsingHistory || loading || !datasetMatches) return;
     if (replayIndex >= candles.length - 1) {
       setPlaying(false);
       return;
     }
     const timer = window.setTimeout(() => goReplay(replayIndex + 1), replayDelayMs(speed));
     return () => window.clearTimeout(timer);
-  }, [playing, replayIndex, candles.length, speed, goReplay]);
+  }, [playing, browsingHistory, loading, datasetMatches, replayIndex, candles.length, speed, goReplay]);
 
   const updateNumber = (key: keyof BacktestSettings, value: string) => {
     setSettings((current) => ({ ...current, [key]: Number(value) }));
@@ -311,7 +327,7 @@ export default function BacktestingLab() {
   };
 
   const openPosition = (direction: Direction) => {
-    if (!currentCandle) return;
+    if (!currentCandle || !tradingEnabled) return;
     if (openTrade) {
       toast.error("Close the current simulated position first.");
       return;
@@ -341,7 +357,7 @@ export default function BacktestingLab() {
   };
 
   const closePosition = () => {
-    if (!openTrade || !currentCandle) return;
+    if (!openTrade || !currentCandle || !tradingEnabled) return;
     const closed = closeSimulatedTrade({ trade: openTrade, time: currentCandle.time, rawExitPrice: currentCandle.close, reason: "manual", settings });
     setTrades((current) => current.map((trade) => trade.id === closed.id ? closed : trade));
     setTicketTouched(false);
@@ -356,6 +372,7 @@ export default function BacktestingLab() {
     setCurrentId(null);
     setName(`${symbol} strategy test`);
     setReplayIndex(0);
+    setView("replay");
     setTicketTouched(false);
     toast.success("New backtest started. Historical data stays loaded.");
   };
@@ -394,6 +411,7 @@ export default function BacktestingLab() {
   };
 
   const loadSavedRun = (run: SavedBacktest) => {
+    setView("replay");
     setSymbol(run.symbol);
     setTimeframe(run.timeframe);
     setSettings(run.settings);
@@ -419,7 +437,10 @@ export default function BacktestingLab() {
   };
 
   const visibleTrades = currentCandle ? rewindTradesToTime(trades, currentCandle.time) : [];
-  const currentPrice = currentCandle ? formatPrice(currentCandle.close, symbol) : "—";
+  const selectedCandle = browsingHistory ? candles.at(-1) : currentCandle;
+  const currentPrice = selectedCandle ? formatPrice(selectedCandle.close, loadedSymbol) : "—";
+  const historyStart = candles.length ? isoDate(new Date(candles[0]!.time * 1000)) : undefined;
+  const historyEnd = candles.length ? isoDate(new Date(candles.at(-1)!.time * 1000)) : undefined;
 
   return (
     <>
@@ -451,37 +472,59 @@ export default function BacktestingLab() {
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className={cn("h-2 w-2 rounded-full", dataMode === "real" ? "bg-success" : "bg-destructive")} />
-            <span>{source}</span><span>·</span><span>{candles.length} candles loaded</span>
+            <span>{source}</span><span>·</span><span>{candles.length} candles loaded</span>{historyStart && historyEnd && <span>· {historyStart} to {historyEnd}</span>}
           </div>
+          {loadedMarket && !datasetMatches && !loading && <p className="mt-2 text-xs text-warning">Load history to apply the selected market, timeframe or dates.</p>}
           {notice && <div className="mt-3 flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 p-3 text-xs leading-5 text-warning"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
         </Panel>
 
         <div className="grid min-w-0 gap-5 2xl:grid-cols-[minmax(0,1fr)_350px]">
           <section className="min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
             <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
-              <div className="flex items-baseline gap-3"><h2 className="font-mono text-lg font-semibold">{symbol}</h2><span className="text-xs text-muted-foreground">{timeframe}</span><span className="font-mono text-sm text-primary">{currentPrice}</span></div>
-              <div className="flex items-center gap-1">
-                {([{ id: "select", icon: MousePointer2, label: "Pan & zoom" }, { id: "trend", icon: TrendingUp, label: "Draw trend line" }, { id: "zone", icon: Box, label: "Draw zone" }] as const).map((item) => <Button key={item.id} type="button" size="sm" variant={tool === item.id ? "default" : "ghost"} aria-label={item.label} onClick={() => setTool(item.id)}><item.icon /></Button>)}
+              <div className="flex items-baseline gap-3"><h2 className="font-mono text-lg font-semibold">{loadedSymbol}</h2><span className="text-xs text-muted-foreground">{loadedTimeframe}</span><span className="font-mono text-sm text-primary">{currentPrice}</span></div>
+              <div role="group" aria-label="Chart view" className="flex gap-1">
+                {(["history", "replay"] as const).map((mode) => (
+                  <Button key={mode} type="button" size="sm" variant={view === mode ? "default" : "outline"} aria-pressed={view === mode} onClick={() => { setPlaying(false); setView(mode); }}>
+                    {mode === "history" ? "History" : "Replay"}
+                  </Button>
+                ))}
+              </div>
+              <div role="group" aria-label="Drawing tools" className="flex flex-wrap items-center gap-1">
+                {([
+                  { id: "select", icon: MousePointer2, label: "Pan & zoom" },
+                  { id: "trend", icon: TrendingUp, label: "Trend line" },
+                  { id: "horizontal", icon: Minus, label: "Horizontal line" },
+                  { id: "vertical", icon: SeparatorVertical, label: "Vertical line" },
+                  { id: "zone", icon: Box, label: "Price zone" },
+                ] as const).map((item) => (
+                  <Button key={item.id} type="button" size="sm" variant={tool === item.id ? "secondary" : "ghost"} title={item.label} aria-label={item.label} aria-pressed={tool === item.id} onClick={() => setTool(item.id)}>
+                    <item.icon />
+                  </Button>
+                ))}
                 <Button type="button" size="sm" variant="ghost" aria-label="Delete last drawing" disabled={!drawings.length} onClick={() => setDrawings((current) => current.slice(0, -1))}><Eraser /></Button>
                 <Button type="button" size="sm" variant="ghost" aria-label="Clear all drawings" disabled={!drawings.length} onClick={() => setDrawings([])}><Trash2 /></Button>
               </div>
             </header>
             <ClientOnly fallback={<div className="flex h-[420px] items-center justify-center sm:h-[540px]"><Loader2 className="animate-spin text-primary" /></div>}>
               <Suspense fallback={<div className="flex h-[420px] items-center justify-center sm:h-[540px]"><Loader2 className="animate-spin text-primary" /></div>}>
-                <BacktestChart candles={shownCandles} symbol={symbol} trades={visibleTrades} drawings={drawings} tool={tool} levels={levels} datasetKey={datasetKey} onCreateDrawing={(drawing) => setDrawings((current) => [...current, { ...drawing, id: crypto.randomUUID() }])} />
+                <BacktestChart candles={browsingHistory ? candles : shownCandles} daily={loadedTimeframe === "D1"} symbol={loadedSymbol} trades={visibleTrades} drawings={drawings} tool={tool} levels={browsingHistory || !datasetMatches ? null : levels} datasetKey={`${datasetKey}:${view}`} onCreateDrawing={(drawing) => setDrawings((current) => [...current, { ...drawing, id: crypto.randomUUID() }])} />
               </Suspense>
             </ClientOnly>
-            <div className="space-y-3 border-t border-border p-4">
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <Button variant="outline" size="sm" aria-label="Previous candle" disabled={!candles.length || replayIndex <= 0} onClick={() => { setPlaying(false); goReplay(replayIndex - 1); }}><ChevronLeft /></Button>
-                <Button size="sm" className="min-w-24" aria-label={playing ? "Pause replay" : "Play replay"} disabled={!candles.length || replayIndex >= candles.length - 1} onClick={() => setPlaying((value) => !value)}>{playing ? <Pause /> : <Play />}{playing ? "Pause" : "Play"}</Button>
-                <Button variant="outline" size="sm" aria-label="Next candle" disabled={!candles.length || replayIndex >= candles.length - 1} onClick={() => { setPlaying(false); goReplay(replayIndex + 1); }}><ChevronRight /></Button>
-                <select aria-label="Replay speed" className={cn(selectClass, "ml-2 w-24")} value={speed} onChange={(event) => setSpeed(Number(event.target.value))}><option value="0.5">0.5×</option><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option></select>
-                <div className="ml-2 flex items-center gap-2"><Input aria-label="Replay date" type="date" className="w-36" value={replayDate} onChange={(event) => setReplayDate(event.target.value)} /><Button variant="outline" size="sm" onClick={() => { setPlaying(false); goReplay(replayIndexForDate(candles, replayDate)); }}>Seek</Button></div>
+            {browsingHistory ? (
+              <div className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
+                Full loaded history · switch to Replay to place simulated orders.
               </div>
-              <input aria-label="Replay progress" type="range" className="w-full accent-primary" min="0" max={Math.max(0, candles.length - 1)} value={Math.max(0, replayIndex)} onChange={(event) => { setPlaying(false); goReplay(Number(event.target.value)); }} />
-              <div className="flex justify-between gap-3 font-mono text-[11px] text-muted-foreground"><span>{currentCandle ? new Date(currentCandle.time * 1000).toLocaleString("en-GB") : "No candle"}</span><span>{replayIndex + 1} / {candles.length} · future hidden</span></div>
-            </div>
+            ) : <div className="space-y-3 border-t border-border p-4">
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button variant="outline" size="sm" aria-label="Previous candle" disabled={!tradingEnabled || !candles.length || replayIndex <= 0} onClick={() => { setPlaying(false); goReplay(replayIndex - 1); }}><ChevronLeft /></Button>
+                <Button size="sm" className="min-w-24" aria-label={playing ? "Pause replay" : "Play replay"} disabled={!tradingEnabled || !candles.length || replayIndex >= candles.length - 1} onClick={() => setPlaying((value) => !value)}>{playing ? <Pause /> : <Play />}{playing ? "Pause" : "Play"}</Button>
+                <Button variant="outline" size="sm" aria-label="Next candle" disabled={!tradingEnabled || !candles.length || replayIndex >= candles.length - 1} onClick={() => { setPlaying(false); goReplay(replayIndex + 1); }}><ChevronRight /></Button>
+                <select aria-label="Replay speed" className={cn(selectClass, "ml-2 w-24")} value={speed} onChange={(event) => setSpeed(Number(event.target.value))}><option value="0.5">0.5×</option><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option></select>
+                <div className="ml-2 flex items-center gap-2"><Input aria-label="Replay date" type="date" className="w-36" value={replayDate} min={historyStart} max={historyEnd} onChange={(event) => setReplayDate(event.target.value)} /><Button variant="outline" size="sm" disabled={!tradingEnabled || !replayDate} onClick={() => { setPlaying(false); goReplay(replayIndexForDate(candles, replayDate)); }}>Seek</Button></div>
+              </div>
+              <input aria-label="Replay progress" disabled={!tradingEnabled || !candles.length} type="range" className="w-full accent-primary" min="0" max={Math.max(0, candles.length - 1)} value={Math.max(0, replayIndex)} onChange={(event) => { setPlaying(false); goReplay(Number(event.target.value)); }} />
+              <div className="flex justify-between gap-3 font-mono text-[11px] text-muted-foreground"><span>{currentCandle ? new Date(currentCandle.time * 1000).toLocaleString("en-GB") : "No candle"}</span><span>{candles.length ? replayIndex + 1 : 0} / {candles.length} · future hidden</span></div>
+            </div>}
           </section>
 
           <div className="space-y-5">
@@ -501,8 +544,8 @@ export default function BacktestingLab() {
                   <div><p className="text-[10px] uppercase text-muted-foreground">R / R</p><p className="mt-1 font-mono text-sm">{ticketQuote.rr.toFixed(2)}</p></div>
                 </div>
                 {!ticketQuote.valid && <p className="text-xs text-destructive">Check entry, lot size and stop/target direction.</p>}
-                <div className="grid grid-cols-2 gap-2"><Button disabled={Boolean(openTrade) || !currentCandle} onClick={() => openPosition("buy")}>BUY</Button><Button variant="destructive" disabled={Boolean(openTrade) || !currentCandle} onClick={() => openPosition("sell")}>SELL</Button></div>
-                <Button variant="outline" className="w-full" disabled={!openTrade} onClick={closePosition}>CLOSE POSITION</Button>
+                <div className="grid grid-cols-2 gap-2"><Button disabled={!tradingEnabled || Boolean(openTrade) || !currentCandle} onClick={() => openPosition("buy")}>BUY</Button><Button variant="destructive" disabled={!tradingEnabled || Boolean(openTrade) || !currentCandle} onClick={() => openPosition("sell")}>SELL</Button></div>
+                <Button variant="outline" className="w-full" disabled={!tradingEnabled || !openTrade} onClick={closePosition}>CLOSE POSITION</Button>
                 {openTrade && <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs"><div className="flex justify-between gap-3"><span className="font-semibold text-primary">{openTrade.direction.toUpperCase()} {openTrade.lotSize} lots</span><span className="font-mono">{formatPrice(openTrade.entryPrice, symbol)}</span></div><p className="mt-2 text-muted-foreground">Open since {new Date(openTrade.entryTime * 1000).toLocaleString("en-GB")}. Advance replay to evaluate SL / TP.</p></div>}
                 <p className="text-[11px] leading-5 text-muted-foreground">Simulator contract values are fixed approximations in EUR. Verify your broker's pip value and contract size. If both SL and TP occur in one candle, SL is executed first.</p>
               </div>
@@ -542,7 +585,7 @@ export default function BacktestingLab() {
           {visibleTrades.length === 0 ? <p className="text-sm text-muted-foreground">No trades yet. Set your ticket, then select BUY or SELL.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-xs"><thead className="border-b border-border text-muted-foreground"><tr>{["Time", "Side", "Entry", "Stop Loss", "Take Profit", "Lots", "Risk", "Exit", "P & L", "Status"].map((heading) => <th key={heading} className="px-3 py-2 font-medium">{heading}</th>)}</tr></thead><tbody>{[...visibleTrades].reverse().map((trade) => <tr key={trade.id} className="border-b border-border/60 last:border-0"><td className="px-3 py-3 font-mono">{new Date(trade.entryTime * 1000).toLocaleString("en-GB")}</td><td className={cn("px-3 py-3 font-semibold", trade.direction === "buy" ? "text-success" : "text-destructive")}>{trade.direction.toUpperCase()}</td><td className="px-3 py-3 font-mono">{formatPrice(trade.entryPrice, trade.symbol)}</td><td className="px-3 py-3 font-mono">{formatPrice(trade.stopLoss, trade.symbol)}</td><td className="px-3 py-3 font-mono">{formatPrice(trade.takeProfit, trade.symbol)}</td><td className="px-3 py-3 font-mono">{trade.lotSize}</td><td className="px-3 py-3 font-mono">{formatMoney(trade.riskEur)}</td><td className="px-3 py-3 font-mono">{trade.exitPrice == null ? "—" : formatPrice(trade.exitPrice, trade.symbol)}</td><td className={cn("px-3 py-3 font-mono", (trade.pnl ?? 0) >= 0 ? "text-success" : "text-destructive")}>{trade.pnl == null ? "—" : formatMoney(trade.pnl)}</td><td className="px-3 py-3"><Badge variant={trade.status === "open" ? "outline" : "secondary"}>{trade.status === "open" ? "OPEN" : trade.closeReason?.replace("_", " ").toUpperCase()}</Badge></td></tr>)}</tbody></table></div>}
         </Panel>
 
-        <p className="text-xs leading-5 text-muted-foreground">Backtesting is a simulation, not a promise of future performance. Yahoo data availability varies by market and timeframe; XAUUSD uses gold futures (GC=F), NASDAQ uses Nasdaq 100 and US30 uses Dow Jones. Generated DEMO MODE candles are never represented as real history. Your active draft is stored in this browser; cloud runs require sign-in.</p>
+        <p className="text-xs leading-5 text-muted-foreground">Backtesting is a simulation, not a promise of future performance. Yahoo data availability varies by market and timeframe; XAUUSD uses gold futures (GC=F), NASDAQ uses Nasdaq 100 and US30 uses Dow Jones. Generated DEMO MODE candles are never represented as real history. Your active draft is stored in this browser; cloud runs require sign-in. Chart rendering uses <a className="underline" href="https://www.tradingview.com/" target="_blank" rel="noreferrer">Lightweight Charts™ by TradingView</a>.</p>
       </div>
     </>
   );

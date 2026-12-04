@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   CandlestickSeries,
   ColorType,
@@ -14,10 +14,26 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 
-import type { BacktestSymbolId, Candle, Direction, Drawing, DrawingPoint, SimulatedTrade } from "@/lib/backtest-types";
+import {
+  formatPrice,
+  getSymbolMeta,
+  type BacktestSymbolId,
+  type Candle,
+  type Direction,
+  type Drawing,
+  type DrawingPoint,
+  type DrawingType,
+  type SimulatedTrade,
+} from "@/lib/backtest-types";
+import { Button } from "@/components/ui/button";
 
-export type ChartTool = "select" | "trend" | "zone";
-export type ChartLevels = { entry: number; stopLoss: number; takeProfit: number; direction: Direction };
+export type ChartTool = "select" | DrawingType;
+export type ChartLevels = {
+  entry: number;
+  stopLoss: number;
+  takeProfit: number;
+  direction: Direction;
+};
 
 type Props = {
   candles: Candle[];
@@ -27,6 +43,7 @@ type Props = {
   tool: ChartTool;
   levels: ChartLevels | null;
   datasetKey: string;
+  daily: boolean;
   onCreateDrawing: (drawing: Omit<Drawing, "id">) => void;
 };
 
@@ -44,14 +61,32 @@ const token = (name: string) => {
   return `rgba(${r}, ${g}, ${b}, ${((a ?? 255) / 255).toFixed(3)})`;
 };
 
-export default function BacktestChart({ candles, symbol, trades, drawings, tool, levels, datasetKey, onCreateDrawing }: Props) {
+export default function BacktestChart({
+  candles,
+  symbol,
+  trades,
+  drawings,
+  tool,
+  levels,
+  datasetKey,
+  daily,
+  onCreateDrawing,
+}: Props) {
   const holder = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const priceLinesRef = useRef<IPriceLine[]>([]);
   const createDrawingRef = useRef(onCreateDrawing);
+  const clipId = useId();
+  const colors = useRef({ drawing: "currentColor", cursor: "currentColor" });
+  const activeDataset = useRef<string | null>(null);
+  const lastBar = useRef<Candle | undefined>(undefined);
   const [ready, setReady] = useState(false);
+  const [hovered, setHovered] = useState<Pick<
+    Candle,
+    "time" | "open" | "high" | "low" | "close"
+  > | null>(null);
   const [, setOverlayVersion] = useState(0);
   const [draft, setDraft] = useState<DrawingPoint | null>(null);
   const [cursor, setCursor] = useState<DrawingPoint | null>(null);
@@ -62,6 +97,7 @@ export default function BacktestChart({ candles, symbol, trades, drawings, tool,
     if (!element) return;
     const primary = token("--primary");
     const destructive = token("--destructive");
+    colors.current = { drawing: primary, cursor: token("--muted-foreground") };
     const chart = createChart(element, {
       autoSize: true,
       layout: {
@@ -76,10 +112,15 @@ export default function BacktestChart({ candles, symbol, trades, drawings, tool,
         horzLines: { color: token("--border") },
       },
       rightPriceScale: { borderColor: token("--border") },
-      timeScale: { borderColor: token("--border"), timeVisible: true, secondsVisible: false, rightOffset: 4 },
+      timeScale: {
+        borderColor: token("--border"),
+        timeVisible: true,
+        secondsVisible: false,
+        rightOffset: 4,
+      },
       crosshair: {
-        vertLine: { color: primary, labelBackgroundColor: primary },
-        horzLine: { color: primary, labelBackgroundColor: primary },
+        vertLine: { color: colors.current.cursor, labelBackgroundColor: token("--popover") },
+        horzLine: { color: colors.current.cursor, labelBackgroundColor: token("--popover") },
       },
       localization: { locale: "en-GB" },
     });
@@ -94,18 +135,46 @@ export default function BacktestChart({ candles, symbol, trades, drawings, tool,
     chartRef.current = chart;
     seriesRef.current = series;
     markersRef.current = createSeriesMarkers(series, []);
-    const refreshOverlay = () => setOverlayVersion((value) => value + 1);
+    let frame = 0;
+    const refreshOverlay = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        setOverlayVersion((value) => value + 1);
+      });
+    };
+    const crosshair = (
+      param: Parameters<Parameters<IChartApi["subscribeCrosshairMove"]>[0]>[0],
+    ) => {
+      const row = param.seriesData.get(series);
+      setHovered(
+        row && "open" in row && typeof row.time === "number" ? { ...row, time: row.time } : null,
+      );
+      refreshOverlay();
+    };
     chart.timeScale().subscribeVisibleLogicalRangeChange(refreshOverlay);
-    chart.subscribeCrosshairMove(refreshOverlay);
+    chart.timeScale().subscribeSizeChange(refreshOverlay);
+    chart.subscribeCrosshairMove(crosshair);
+    const resize = new ResizeObserver(refreshOverlay);
+    resize.observe(element);
+    element.addEventListener("pointermove", refreshOverlay);
+    element.addEventListener("wheel", refreshOverlay, { passive: true });
     setReady(true);
     return () => {
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      element.removeEventListener("pointermove", refreshOverlay);
+      element.removeEventListener("wheel", refreshOverlay);
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(refreshOverlay);
-      chart.unsubscribeCrosshairMove(refreshOverlay);
+      chart.timeScale().unsubscribeSizeChange(refreshOverlay);
+      chart.unsubscribeCrosshairMove(crosshair);
       chart.remove();
       chartRef.current = null;
       seriesRef.current = null;
       markersRef.current = null;
-      setReady(false);
+      priceLinesRef.current = [];
+      activeDataset.current = null;
+      lastBar.current = undefined;
     };
   }, []);
 
@@ -113,17 +182,55 @@ export default function BacktestChart({ candles, symbol, trades, drawings, tool,
     const chart = chartRef.current;
     const series = seriesRef.current;
     if (!chart || !series) return;
-    series.setData(candles.map((candle) => ({ ...candle, time: candle.time as UTCTimestamp })));
-    chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, candles.length - 90), to: Math.max(90, candles.length + 4) });
-    setOverlayVersion((value) => value + 1);
-  }, [datasetKey]);
+    const { digits } = getSymbolMeta(symbol);
+    series.applyOptions({
+      priceFormat: { type: "price", precision: digits, minMove: 10 ** -digits },
+    });
+    chart.timeScale().applyOptions({ timeVisible: !daily });
+  }, [symbol, daily]);
 
   useEffect(() => {
+    const chart = chartRef.current;
     const series = seriesRef.current;
-    if (!series) return;
-    series.setData(candles.map((candle) => ({ ...candle, time: candle.time as UTCTimestamp })));
+    if (!chart || !series) return;
+    const scale = chart.timeScale();
+    const previous = lastBar.current;
+    const next = candles.at(-1);
+    const changed = activeDataset.current !== datasetKey;
+    const append = !changed && previous && next && candles.at(-2)?.time === previous.time;
+    const updateRange = scale.getVisibleLogicalRange();
+    const following = updateRange == null || updateRange.to >= candles.length - 2;
+    if (append && next) series.update({ ...next, time: next.time as UTCTimestamp });
+    else
+      series.setData(candles.map((candle) => ({ ...candle, time: candle.time as UTCTimestamp })));
+    if (changed) {
+      setHovered(null);
+      if (candles.length <= 100) scale.fitContent();
+      else scale.setVisibleLogicalRange({ from: candles.length - 100, to: candles.length + 4 });
+    } else if (following && next && previous && next.time > previous.time) {
+      scale.scrollToRealTime();
+    }
+    activeDataset.current = datasetKey;
+    lastBar.current = next;
     setOverlayVersion((value) => value + 1);
-  }, [candles]);
+  }, [candles, datasetKey]);
+
+  useEffect(() => {
+    setDraft(null);
+    setCursor(null);
+  }, [datasetKey, tool]);
+
+  useEffect(() => {
+    if (tool === "select") return;
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setDraft(null);
+        setCursor(null);
+      }
+    };
+    window.addEventListener("keydown", cancel);
+    return () => window.removeEventListener("keydown", cancel);
+  }, [tool]);
 
   useEffect(() => {
     const series = seriesRef.current;
@@ -133,7 +240,6 @@ export default function BacktestChart({ candles, symbol, trades, drawings, tool,
     if (levels && candles.length) {
       const primary = token("--primary");
       const destructive = token("--destructive");
-      const warning = token("--warning");
       const muted = token("--muted-foreground");
       const options = [
         { price: levels.entry, color: muted, title: "ENTRY", style: LineStyle.Dashed },
@@ -141,13 +247,14 @@ export default function BacktestChart({ candles, symbol, trades, drawings, tool,
         { price: levels.takeProfit, color: primary, title: "TP", style: LineStyle.Dashed },
       ];
       if (levels.stopLoss <= 0 || levels.takeProfit <= 0 || levels.entry <= 0) return;
-      priceLinesRef.current = options.map((option) => series.createPriceLine({
-        ...option,
-        lineWidth: 1,
-        axisLabelVisible: true,
-        lineVisible: true,
-      }));
-      void warning;
+      priceLinesRef.current = options.map((option) =>
+        series.createPriceLine({
+          ...option,
+          lineWidth: 1,
+          axisLabelVisible: true,
+          lineVisible: true,
+        }),
+      );
     }
   }, [levels, candles.length, symbol]);
 
@@ -172,7 +279,12 @@ export default function BacktestChart({ candles, symbol, trades, drawings, tool,
           position: trade.direction === "buy" ? "aboveBar" : "belowBar",
           color: (trade.pnl ?? 0) >= 0 ? primary : destructive,
           shape: "circle",
-          text: trade.closeReason === "take_profit" ? "TP" : trade.closeReason === "stop_loss" ? "SL" : "CLOSE",
+          text:
+            trade.closeReason === "take_profit"
+              ? "TP"
+              : trade.closeReason === "stop_loss"
+                ? "SL"
+                : "CLOSE",
         });
       }
     }
@@ -187,6 +299,8 @@ export default function BacktestChart({ candles, symbol, trades, drawings, tool,
     const rect = event.currentTarget.getBoundingClientRect();
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
+    const pane = chart.paneSize();
+    if (x < 0 || y < 0 || x >= pane.width || y >= pane.height) return null;
     const time = chart.timeScale().coordinateToTime(x);
     const price = series.coordinateToPrice(y);
     if (typeof time !== "number" || price == null) return null;
@@ -197,6 +311,10 @@ export default function BacktestChart({ candles, symbol, trades, drawings, tool,
     if (tool === "select") return;
     const point = chartPoint(event);
     if (!point) return;
+    if (tool === "horizontal" || tool === "vertical") {
+      createDrawingRef.current({ type: tool, from: point, to: point });
+      return;
+    }
     if (!draft) {
       setDraft(point);
       setCursor(point);
@@ -216,15 +334,66 @@ export default function BacktestChart({ candles, symbol, trades, drawings, tool,
     return x == null || y == null ? null : { x, y };
   };
 
+  const pane = ready ? chartRef.current?.paneSize() : undefined;
+  const lastTime = candles.at(-1)?.time ?? 0;
+  const shownOhlc =
+    hovered && hovered.time <= lastTime && activeDataset.current === datasetKey
+      ? hovered
+      : candles.at(-1);
   const renderDrawing = (drawing: Omit<Drawing, "id">, key: string) => {
+    if (drawing.from.time > lastTime || drawing.to.time > lastTime || !pane) return null;
     const from = pixelPoint(drawing.from);
     const to = pixelPoint(drawing.to);
     if (!from || !to) return null;
-    const color = token("--primary");
-    return drawing.type === "trend" ? (
-      <line key={key} x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke={color} strokeWidth="2" />
-    ) : (
-      <rect key={key} x={Math.min(from.x, to.x)} y={Math.min(from.y, to.y)} width={Math.abs(to.x - from.x)} height={Math.abs(to.y - from.y)} fill={color} fillOpacity="0.12" stroke={color} strokeOpacity="0.75" />
+    const color = colors.current.drawing;
+    if (drawing.type === "horizontal")
+      return (
+        <line
+          key={key}
+          x1={0}
+          x2={pane.width}
+          y1={from.y}
+          y2={from.y}
+          stroke={color}
+          strokeDasharray="5 4"
+        />
+      );
+    if (drawing.type === "vertical")
+      return (
+        <line
+          key={key}
+          x1={from.x}
+          x2={from.x}
+          y1={0}
+          y2={pane.height}
+          stroke={color}
+          strokeDasharray="5 4"
+        />
+      );
+    if (drawing.type === "trend")
+      return (
+        <line
+          key={key}
+          x1={from.x}
+          y1={from.y}
+          x2={to.x}
+          y2={to.y}
+          stroke={color}
+          strokeWidth="2"
+        />
+      );
+    return (
+      <rect
+        key={key}
+        x={Math.min(from.x, to.x)}
+        y={Math.min(from.y, to.y)}
+        width={Math.abs(to.x - from.x)}
+        height={Math.abs(to.y - from.y)}
+        fill={color}
+        fillOpacity="0.12"
+        stroke={color}
+        strokeOpacity="0.75"
+      />
     );
   };
 
@@ -232,21 +401,64 @@ export default function BacktestChart({ candles, symbol, trades, drawings, tool,
     <div className="relative h-[420px] w-full overflow-hidden sm:h-[540px]">
       <div ref={holder} className="absolute inset-0" />
       <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
-        {drawings.map((drawing) => renderDrawing(drawing, drawing.id))}
-        {draft && cursor && tool !== "select" && renderDrawing({ type: tool, from: draft, to: cursor }, "draft")}
+        <defs>
+          <clipPath id={clipId}>
+            <rect width={pane?.width ?? 0} height={pane?.height ?? 0} />
+          </clipPath>
+        </defs>
+        <g clipPath={`url(#${clipId})`}>
+          {drawings.map((drawing) => renderDrawing(drawing, drawing.id))}
+          {draft &&
+            cursor &&
+            tool !== "select" &&
+            renderDrawing({ type: tool, from: draft, to: cursor }, "draft")}
+        </g>
       </svg>
       {tool !== "select" && (
         <div
           role="application"
-          aria-label={`${tool} drawing surface. Click two points.`}
+          aria-label={`${tool} drawing surface`}
           className="absolute inset-0 cursor-crosshair"
           onClick={clickDrawing}
           onMouseMove={(event) => setCursor(chartPoint(event))}
           onMouseLeave={() => setCursor(null)}
         >
           <span className="pointer-events-none absolute left-3 top-3 rounded-md border border-border bg-card/90 px-2.5 py-1.5 text-[11px] text-muted-foreground">
-            {draft ? "Click the second point · Esc cancels" : `Click two chart points to draw a ${tool === "trend" ? "trend line" : "zone"}`}
+            {draft
+              ? "Click the second point · Esc cancels"
+              : tool === "horizontal" || tool === "vertical"
+                ? "Click to place the line"
+                : `Click two chart points to draw a ${tool === "trend" ? "trend line" : "zone"}`}
           </span>
+        </div>
+      )}
+      {tool === "select" && shownOhlc && (
+        <div className="pointer-events-none absolute left-2 top-2 flex max-w-[85%] flex-wrap gap-x-3 gap-y-1 rounded bg-card/85 px-2 py-1 font-mono text-[10px] text-muted-foreground sm:text-xs">
+          {(["open", "high", "low", "close"] as const).map((field) => (
+            <span key={field}>
+              {field[0]?.toUpperCase()} {formatPrice(shownOhlc[field], symbol)}
+            </span>
+          ))}
+        </div>
+      )}
+      {tool === "select" && candles.length > 0 && (
+        <div className="absolute bottom-9 right-20 flex gap-1">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => chartRef.current?.timeScale().fitContent()}
+          >
+            Fit all
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => chartRef.current?.timeScale().scrollToRealTime()}
+          >
+            Latest visible
+          </Button>
         </div>
       )}
     </div>
