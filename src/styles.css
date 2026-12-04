@@ -80,9 +80,9 @@
   --card-foreground: oklch(0.97 0.005 160);
   --popover: oklch(0.218 0.018 255);
   --popover-foreground: oklch(0.97 0.005 160);
-  --primary: oklch(0.78 0.17 157);
+  --primary: oklch(0.82 0.21 153);
   --primary-foreground: oklch(0.16 0.03 165);
-  --primary-glow: oklch(0.87 0.14 163);
+  --primary-glow: oklch(0.89 0.17 157);
   --secondary: oklch(0.26 0.018 165);
   --secondary-foreground: oklch(0.96 0.005 160);
   --muted: oklch(0.25 0.014 165);
@@ -97,7 +97,7 @@
   --warning-foreground: oklch(0.22 0.04 88);
   --border: oklch(0.82 0.12 162 / 14%);
   --input: oklch(0.82 0.12 162 / 18%);
-  --ring: oklch(0.78 0.17 157);
+  --ring: oklch(0.82 0.21 153);
   --chart-1: oklch(0.74 0.16 162);
   --chart-2: oklch(0.86 0.14 168);
   --chart-3: oklch(0.58 0.13 158);
@@ -105,12 +105,12 @@
   --chart-5: oklch(0.42 0.08 163);
   --sidebar: oklch(0.165 0.015 255);
   --sidebar-foreground: oklch(0.95 0.005 160);
-  --sidebar-primary: oklch(0.78 0.17 157);
+  --sidebar-primary: oklch(0.82 0.21 153);
   --sidebar-primary-foreground: oklch(0.14 0.03 165);
   --sidebar-accent: oklch(0.26 0.035 163);
   --sidebar-accent-foreground: oklch(0.96 0.01 160);
   --sidebar-border: oklch(0.82 0.12 162 / 12%);
-  --sidebar-ring: oklch(0.78 0.17 157);
+  --sidebar-ring: oklch(0.82 0.21 153);
   --gradient-luxe: linear-gradient(135deg, oklch(0.2 0.02 165), oklch(0.14 0.012 165));
   --gradient-primary: linear-gradient(135deg, var(--primary), var(--primary-glow));
 }
@@ -124,9 +124,9 @@
   --card-foreground: oklch(0.97 0.005 160);
   --popover: oklch(0.208 0.018 255);
   --popover-foreground: oklch(0.97 0.005 160);
-  --primary: oklch(0.78 0.17 157);
+  --primary: oklch(0.82 0.21 153);
   --primary-foreground: oklch(0.14 0.03 165);
-  --primary-glow: oklch(0.87 0.14 163);
+  --primary-glow: oklch(0.89 0.17 157);
   --secondary: oklch(0.24 0.018 165);
   --secondary-foreground: oklch(0.96 0.005 160);
   --muted: oklch(0.23 0.014 165);
@@ -141,7 +141,7 @@
   --warning-foreground: oklch(0.22 0.04 88);
   --border: oklch(0.82 0.12 162 / 12%);
   --input: oklch(0.82 0.12 162 / 16%);
-  --ring: oklch(0.78 0.17 157);
+  --ring: oklch(0.82 0.21 153);
   --chart-1: oklch(0.74 0.16 162);
   --chart-2: oklch(0.86 0.14 168);
   --chart-3: oklch(0.58 0.13 158);
@@ -149,12 +149,12 @@
   --chart-5: oklch(0.42 0.08 163);
   --sidebar: oklch(0.153 0.015 255);
   --sidebar-foreground: oklch(0.95 0.005 160);
-  --sidebar-primary: oklch(0.78 0.17 157);
+  --sidebar-primary: oklch(0.82 0.21 153);
   --sidebar-primary-foreground: oklch(0.13 0.03 165);
   --sidebar-accent: oklch(0.24 0.035 163);
   --sidebar-accent-foreground: oklch(0.96 0.01 160);
   --sidebar-border: oklch(0.82 0.12 162 / 10%);
-  --sidebar-ring: oklch(0.78 0.17 157);
+  --sidebar-ring: oklch(0.82 0.21 153);
 }
 
 @layer base {
@@ -465,7 +465,7 @@
 .marketmind-hero {
   isolation: isolate;
   background:
-    radial-gradient(ellipse at 82% 72%, oklch(0.69 0.16 157 / 19%), transparent 57%),
+    radial-gradient(ellipse at 82% 72%, oklch(0.72 0.20 153 / 25%), transparent 57%),
     radial-gradient(ellipse at 16% 8%, oklch(0.45 0.06 251 / 25%), transparent 54%);
 }
 
@@ -475,19 +475,19 @@
   z-index: -1;
   inset: 0;
   background-image:
-    linear-gradient(to right, oklch(0.78 0.17 157 / 8%) 1px, transparent 1px),
-    linear-gradient(to bottom, oklch(0.78 0.17 157 / 8%) 1px, transparent 1px);
+    linear-gradient(to right, oklch(0.82 0.21 153 / 8%) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(0.82 0.21 153 / 8%) 1px, transparent 1px);
   background-size: 40px 40px;
   mask-image: radial-gradient(ellipse at 80% 56%, black, transparent 70%);
   pointer-events: none;
 }
 
 .marketmind-page-header {
-  background: linear-gradient(110deg, oklch(0.78 0.17 157 / 4%), transparent 55%);
+  background: linear-gradient(110deg, oklch(0.82 0.21 153 / 4%), transparent 55%);
 }
 
 .marketmind-preview {
-  box-shadow: 0 30px 80px -30px oklch(0 0 0 / 85%), 0 0 0 1px oklch(0.78 0.17 157 / 16%);
+  box-shadow: 0 30px 80px -30px oklch(0 0 0 / 85%), 0 0 0 1px oklch(0.82 0.21 153 / 16%);
 }
 
 @keyframes landing-enter {
@@ -517,7 +517,7 @@
     width: 42%;
     pointer-events: none;
     opacity: 0;
-    background: linear-gradient(90deg, transparent, oklch(0.87 0.14 163 / 13%), transparent);
+    background: linear-gradient(90deg, transparent, oklch(0.89 0.17 157 / 13%), transparent);
     animation: landing-glint 850ms 420ms ease-out both;
   }
 
