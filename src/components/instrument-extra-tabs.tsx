@@ -191,9 +191,7 @@ export function InstrumentCalendar({ row }: { row: FundamentRow }) {
           No published events in this calendar this week.
         </p>
       )}
-      <p className="mt-3 text-[11px] text-muted-foreground">
-        Official schedules cover USD and CAD. Times shown in Bratislava time.
-      </p>
+      <p className="mt-3 text-[11px] text-muted-foreground">Times shown in Bratislava time.</p>
     </div>
   );
 }

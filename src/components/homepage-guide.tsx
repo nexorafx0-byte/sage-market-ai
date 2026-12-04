@@ -42,7 +42,7 @@ const tools: Tool[] = [
     steps: ["Open an instrument in Fundament, then select Bank reports.", "Compare the central banks and rate factors for the currencies involved.", "Review listed rate decisions, minutes and speeches, and their timing before planning a trade."],
     note: "This is a central-bank overview with filtered calendar events, not a library of bank research reports or PDF forecasts." },
   { title: "Economic Calendar & News", category: "EVENTS THAT MATTER", icon: Newspaper, to: "/news",
-    description: "Follow the Forex Factory weekly economic calendar and market headlines. Inside each instrument, Calendar focuses on its relevant currencies.",
+    description: "Follow official economic releases, central bank decisions and market headlines. Inside each instrument, Calendar focuses on its relevant currencies.",
     steps: ["Open News and filter the calendar by impact, currency or a search term.", "Compare forecast and previous values. Use the AI button beside an event for an explanation of its possible market impact.", "For a pair-specific view, open an instrument → Calendar. Check release times before entering a trade."],
     note: "External feeds may be delayed or unavailable. AI event explanations are analysis, not guaranteed reactions or automatic news alerts." },
   { title: "Charts & price alerts", category: "PRICE AND TIMING", icon: CandlestickChart, to: "/grafy",
