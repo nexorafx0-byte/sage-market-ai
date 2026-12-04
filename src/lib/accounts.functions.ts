@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireMarketmindAccess } from "./access-middleware";
 
 export const PLATFORMS = [
   { value: "mt5", label: "MetaTrader 5" },
@@ -59,7 +59,7 @@ const SELECT_COLUMNS =
   "id,name,prop_firm,platform,phase,account_login,server,currency,start_balance,balance,equity,profit_target_pct,max_dd_pct,current_dd_pct,connection_status,connection_error,last_sync_at,notes";
 
 export const listAccounts = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMarketmindAccess])
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("trading_accounts")
@@ -70,7 +70,7 @@ export const listAccounts = createServerFn({ method: "GET" })
   });
 
 export const saveAccount = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMarketmindAccess])
   .inputValidator((input: unknown) => accountSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { id, investor_password, api_token, ...fields } = data;
@@ -118,7 +118,7 @@ export const saveAccount = createServerFn({ method: "POST" })
   });
 
 export const deleteAccount = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMarketmindAccess])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
@@ -131,7 +131,7 @@ export const deleteAccount = createServerFn({ method: "POST" })
   });
 
 export const disconnectAccount = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMarketmindAccess])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase

@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireMarketmindAccess } from "./access-middleware";
 
 export type BiasItem = {
   pair: string;
@@ -11,7 +11,7 @@ export type BiasItem = {
 export type BiasReport = { items: BiasItem[] };
 
 export const getMyBias = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMarketmindAccess])
   .handler(async ({ context }) => {
     const { data } = await context.supabase
       .from("ai_bias_reports")
@@ -34,7 +34,7 @@ function conf(v: unknown) {
 }
 
 export const generateBias = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMarketmindAccess])
   .inputValidator((d: { pairs?: string[] } | undefined) => ({
     pairs: Array.isArray(d?.pairs) ? d!.pairs.map(String).slice(0, 200) : [],
   }))

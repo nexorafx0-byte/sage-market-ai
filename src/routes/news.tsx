@@ -39,7 +39,6 @@ export const Route = createFileRoute("/news")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(newsQueryOptions),
   component: NewsPage,
   errorComponent: () => (
     <div className="p-6 text-sm text-muted-foreground">
