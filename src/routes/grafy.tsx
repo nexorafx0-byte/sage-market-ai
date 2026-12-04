@@ -15,15 +15,18 @@ import {
 } from "recharts";
 import { toast } from "sonner";
 
+import { ReferenceCandlestickChart } from "@/components/reference-candlestick-chart";
 import { PageHeader, Panel } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAlerts, useFavorites } from "@/lib/chart-prefs";
 import {
+  aggregateReferenceCandles,
   ECB_RATES_URL,
   formatReferenceRate,
   REFERENCE_INSTRUMENTS,
   type ReferencePoint,
+  type CandleInterval,
 } from "@/lib/reference-charts";
 import { getReferenceChart } from "@/lib/reference-charts.functions";
 
@@ -120,6 +123,7 @@ function RateChart({ points }: { points: ReferencePoint[] }) {
 function ChartsPage() {
   const [id, setId] = useState("EURUSD");
   const [months, setMonths] = useState(3);
+  const [chartType, setChartType] = useState<"line" | CandleInterval>("weekly");
   const [alertOpen, setAlertOpen] = useState(false);
   const [threshold, setThreshold] = useState("");
   const [direction, setDirection] = useState<"above" | "below">("above");
@@ -164,6 +168,12 @@ function ChartsPage() {
   const last = chart.data?.points.at(-1);
   const cutoff = last ? startDate(last.date, months) : "";
   const visible = chart.data?.points.filter((point) => point.date >= cutoff) ?? [];
+  const candles =
+    chartType === "line"
+      ? []
+      : aggregateReferenceCandles(chart.data?.points ?? [], chartType).filter(
+          (candle) => candle.lastObservation >= cutoff,
+        );
   const previous = chart.data?.points.at(-2);
   const change = last && previous ? (last.rate / previous.rate - 1) * 100 : null;
 
@@ -229,6 +239,20 @@ function ChartsPage() {
                 </Button>
               ))}
             </div>
+            <select
+              aria-label="Chart type"
+              value={chartType}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (value === "line" || value === "weekly" || value === "monthly")
+                  setChartType(value);
+              }}
+              className="h-9 rounded-md border border-border bg-card px-2 text-sm font-medium"
+            >
+              <option value="weekly">Weekly candles</option>
+              <option value="monthly">Monthly candles</option>
+              <option value="line">Daily line</option>
+            </select>
             <Button
               size="sm"
               variant="outline"
@@ -333,7 +357,11 @@ function ChartsPage() {
             }
           >
             {visible.length > 0 ? (
-              <RateChart points={visible} />
+              chartType === "line" ? (
+                <RateChart points={visible} />
+              ) : (
+                <ReferenceCandlestickChart candles={candles} />
+              )
             ) : (
               <div className="flex min-h-64 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
                 <p>
@@ -349,6 +377,13 @@ function ChartsPage() {
               </div>
             )}
           </ClientOnly>
+          {chartType !== "line" && (
+            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+              {chartType === "weekly" ? "Weekly" : "Monthly"} candles summarize published daily
+              reference rates. Each candle uses the first, highest, lowest and latest observation in
+              the period.
+            </p>
+          )}
           <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
             Source:{" "}
             <a href={ECB_RATES_URL} target="_blank" rel="noreferrer" className="underline">
