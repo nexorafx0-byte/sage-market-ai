@@ -21,6 +21,7 @@ import { Route as NewsRouteImport } from './routes/news'
 import { Route as RiskRouteImport } from './routes/risk'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as ApiAiRouteImport } from './routes/api/ai'
+import { Route as ApiEconomicCalendarSyncRouteImport } from './routes/api/economic-calendar-sync'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -82,6 +83,11 @@ const ApiAiRoute = ApiAiRouteImport.update({
   path: '/api/ai',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiEconomicCalendarSyncRoute = ApiEconomicCalendarSyncRouteImport.update({
+  id: '/api/economic-calendar-sync',
+  path: '/api/economic-calendar-sync',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -96,6 +102,7 @@ export interface FileRoutesByFullPath {
   '/risk': typeof RiskRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/ai': typeof ApiAiRoute
+  '/api/economic-calendar-sync': typeof ApiEconomicCalendarSyncRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -110,6 +117,7 @@ export interface FileRoutesByTo {
   '/risk': typeof RiskRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/ai': typeof ApiAiRoute
+  '/api/economic-calendar-sync': typeof ApiEconomicCalendarSyncRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -125,6 +133,7 @@ export interface FileRoutesById {
   '/risk': typeof RiskRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/ai': typeof ApiAiRoute
+  '/api/economic-calendar-sync': typeof ApiEconomicCalendarSyncRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -141,6 +150,7 @@ export interface FileRouteTypes {
     | '/risk'
     | '/sitemap.xml'
     | '/api/ai'
+    | '/api/economic-calendar-sync'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -155,6 +165,7 @@ export interface FileRouteTypes {
     | '/risk'
     | '/sitemap.xml'
     | '/api/ai'
+    | '/api/economic-calendar-sync'
   id:
     | '__root__'
     | '/'
@@ -169,6 +180,7 @@ export interface FileRouteTypes {
     | '/risk'
     | '/sitemap.xml'
     | '/api/ai'
+    | '/api/economic-calendar-sync'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -184,6 +196,7 @@ export interface RootRouteChildren {
   RiskRoute: typeof RiskRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ApiAiRoute: typeof ApiAiRoute
+  ApiEconomicCalendarSyncRoute: typeof ApiEconomicCalendarSyncRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -272,6 +285,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/economic-calendar-sync': {
+      id: '/api/economic-calendar-sync'
+      path: '/api/economic-calendar-sync'
+      fullPath: '/api/economic-calendar-sync'
+      preLoaderRoute: typeof ApiEconomicCalendarSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -288,6 +308,7 @@ const rootRouteChildren: RootRouteChildren = {
   RiskRoute: RiskRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   ApiAiRoute: ApiAiRoute,
+  ApiEconomicCalendarSyncRoute: ApiEconomicCalendarSyncRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

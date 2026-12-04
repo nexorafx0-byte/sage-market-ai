@@ -2,7 +2,14 @@ import { useState } from "react";
 
 import { streamAi } from "@/lib/ai-stream";
 
-type Ev = { title: string; country: string; date: string; impact: string; forecast?: string; previous?: string };
+type Ev = {
+  title: string;
+  country: string;
+  date: string;
+  impact: string;
+  actual?: string;
+  previous?: string;
+};
 
 export function EventAi({ event }: { event: Ev }) {
   const [text, setText] = useState("");

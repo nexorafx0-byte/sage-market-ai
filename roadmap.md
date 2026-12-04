@@ -37,8 +37,10 @@
 - [ ] Verify real-data/demo states, replay, trading, saving and mobile layout
 
 # Official economic calendar
-- [ ] Replace third-party calendar with attributed official release schedules
-- [ ] Store events and synchronization health with protected scheduled updates
-- [ ] Add horizons, currency/impact filters, time zones, actual/previous and event details
-- [ ] Connect instrument calendars and AI context without consensus forecasts
-- [ ] Verify source coverage, security, synchronization and desktop/mobile flows
+- [x] Replace the third-party calendar with attributed BLS, Federal Reserve and Bank of Canada schedules for USD and CAD
+- [x] Implement storage, source health, and a protected sync route and workflow
+- [x] Add horizons, currency/impact filters, time zones, CPI release values and source links
+- [x] Connect instrument calendars and AI context without consensus forecasts
+- [ ] Extend source coverage beyond USD and CAD and verify the production scheduler after deployment
+
+Apply migrations `0002_official_economic_calendar` and `0003_refresh_economic_calendar` through the project's migration runner. Set the GitHub Actions variable `MARKETMIND_ORIGIN` to the production HTTPS origin and set the Actions secret `LOVABLE_CRON_SECRET` to match the server's value. Run **Sync official economic calendar** manually once after deploying to check the connection. When stored data is unavailable, the calendar reads the official schedules directly.

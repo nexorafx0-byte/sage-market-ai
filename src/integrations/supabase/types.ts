@@ -447,6 +447,10 @@ export type Database = {
     }
     Functions: {
       claim_ai_bias: { Args: Record<PropertyKey, never>; Returns: boolean }
+      replace_economic_calendar_schedule: {
+        Args: { p_source: string; p_events: Json; p_today: string }
+        Returns: undefined
+      }
       claim_economic_calendar_sync: {
         Args: { p_token: string }
         Returns: boolean

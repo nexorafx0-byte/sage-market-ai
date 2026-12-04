@@ -1,0 +1,26 @@
+name: Sync official economic calendar
+
+on:
+  schedule:
+    - cron: "11,41 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sync:
+    if: vars.MARKETMIND_ORIGIN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      SITE_ORIGIN: ${{ vars.MARKETMIND_ORIGIN }}
+      CRON_SECRET: ${{ secrets.LOVABLE_CRON_SECRET }}
+    steps:
+      - name: Refresh the calendar
+        shell: bash
+        run: |
+          : "${CRON_SECRET:?Configure the LOVABLE_CRON_SECRET repository secret}"
+          [[ "$SITE_ORIGIN" == https://* ]]
+          curl --silent --show-error --fail --max-time 60 --request POST \
+            --header "Authorization: Bearer $CRON_SECRET" \
+            "${SITE_ORIGIN%/}/api/economic-calendar-sync"
