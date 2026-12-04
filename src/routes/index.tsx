@@ -8,6 +8,7 @@ import {
   ChartNoAxesCombined,
   CalendarDays,
   FlaskConical,
+  Mail,
 } from "lucide-react";
 import { MarketmindBrand } from "@/components/marketmind-brand";
 import { HomepageGuide, HomepageWorkflow } from "@/components/homepage-guide";
@@ -88,6 +89,8 @@ const keyTools = [
   },
 ] as const;
 
+const supportEmail = "nexorafx0@gmail.com";
+
 function Landing() {
   const navigate = useNavigate();
   const [authed, setAuthed] = useState(false);
@@ -115,6 +118,9 @@ function Landing() {
             <Link to="/cennik" className="hover:text-foreground">
               Plans
             </Link>
+            <a href="#support" className="hover:text-foreground">
+              Support
+            </a>
           </nav>
           <div className="ml-auto flex items-center gap-2">
             {authed ? (
@@ -263,12 +269,43 @@ function Landing() {
         </div>
       </section>
 
+      <section
+        id="support"
+        aria-labelledby="support-title"
+        className="scroll-mt-24 border-t border-border px-4 py-10 sm:px-7 sm:py-14"
+      >
+        <div className="marketmind-page-header mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-5 rounded-xl border border-border bg-card p-5 sm:p-8">
+          <div>
+            <h2
+              id="support-title"
+              className="font-display text-2xl font-bold tracking-tight sm:text-3xl"
+            >
+              Support
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Questions about MARKETMIND or need help with your account?
+            </p>
+          </div>
+          <Button asChild variant="outline" className="max-w-full">
+            <a href={`mailto:${supportEmail}`}>
+              <Mail aria-hidden="true" />
+              {supportEmail}
+            </a>
+          </Button>
+        </div>
+      </section>
+
       <footer className="border-t border-border py-8">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 text-xs text-muted-foreground">
           <span>© {new Date().getFullYear()} MARKETMIND</span>
-          <Link to="/auth" className="hover:text-foreground">
-            Sign in
-          </Link>
+          <div className="flex items-center gap-4">
+            <a href="#support" className="hover:text-foreground">
+              Support
+            </a>
+            <Link to="/auth" className="hover:text-foreground">
+              Sign in
+            </Link>
+          </div>
         </div>
       </footer>
     </div>
