@@ -1,338 +1,366 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, ClientOnly } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Bell, Search, Star, Trash2, X } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { Bell, Star, Trash2 } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { toast } from "sonner";
 
+import { PageHeader, Panel } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAlerts, useFavorites } from "@/lib/chart-prefs";
-import { getQuotes } from "@/lib/quotes.functions";
 import {
-  CHART_GROUPS,
-  CHART_INSTRUMENTS,
-  CHART_INTERVALS,
-  type ChartInterval,
-} from "@/lib/tradingview-symbols";
+  ECB_RATES_URL,
+  formatReferenceRate,
+  REFERENCE_INSTRUMENTS,
+  type ReferencePoint,
+} from "@/lib/reference-charts";
+import { getReferenceChart } from "@/lib/reference-charts.functions";
 
-const TradingViewChart = lazy(() => import("@/components/tradingview-chart"));
+const ranges = [
+  { label: "1M", months: 1 },
+  { label: "3M", months: 3 },
+  { label: "1Y", months: 12 },
+  { label: "5Y", months: 60 },
+];
 
 export const Route = createFileRoute("/grafy")({
   head: () => ({
     meta: [
-      { title: "Charts, alerts and technical analysis — MARKETMIND" },
+      { title: "Forex charts — MARKETMIND" },
       {
         name: "description",
-        content:
-          "Live full-screen TradingView charts with price alerts and favorite instruments — forex, commodities, indices and crypto.",
+        content: "Daily ECB reference-rate charts, currency pairs and alerts.",
       },
-      { property: "og:title", content: "Charts, alerts and technical analysis — MARKETMIND" },
-      {
-        property: "og:description",
-        content: "Full-screen TradingView charts, price alerts and favorite pairs.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: ChartsPage,
 });
 
+function startDate(end: string, months: number) {
+  const date = new Date(`${end}T00:00:00Z`);
+  const day = date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() - months);
+  const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(day, lastDay));
+  return date.toISOString().slice(0, 10);
+}
+
+function tickDate(date: string) {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
+    timeZone: "UTC",
+    month: "short",
+    year: "2-digit",
+  });
+}
+
+function RateChart({ points }: { points: ReferencePoint[] }) {
+  return (
+    <div className="h-[clamp(20rem,56vh,42rem)] min-w-0">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={points} margin={{ top: 16, right: 12, bottom: 8, left: 0 }}>
+          <CartesianGrid vertical={false} stroke="var(--border)" />
+          <XAxis
+            dataKey="date"
+            tickFormatter={tickDate}
+            stroke="var(--muted-foreground)"
+            fontSize={11}
+            minTickGap={28}
+            tickMargin={10}
+          />
+          <YAxis
+            orientation="right"
+            domain={["auto", "auto"]}
+            tickFormatter={formatReferenceRate}
+            stroke="var(--muted-foreground)"
+            fontSize={11}
+            width={74}
+          />
+          <Tooltip
+            formatter={(value) => [formatReferenceRate(Number(value)), "Reference rate"]}
+            contentStyle={{
+              background: "var(--popover)",
+              border: "1px solid var(--border)",
+              borderRadius: 10,
+            }}
+            labelStyle={{ color: "var(--foreground)" }}
+          />
+          <ReferenceLine
+            y={points.at(-1)?.rate}
+            stroke="var(--primary)"
+            strokeDasharray="3 5"
+            opacity={0.45}
+          />
+          <Line
+            dataKey="rate"
+            type="linear"
+            stroke="var(--primary)"
+            strokeWidth={2}
+            dot={false}
+            activeDot={{ r: 4 }}
+            isAnimationActive={false}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
 function ChartsPage() {
   const [id, setId] = useState("EURUSD");
-  const [interval, setInterval] = useState<ChartInterval>("60");
-  const [q, setQ] = useState("");
-  const [open, setOpen] = useState(false);
-  const [alertsOpen, setAlertsOpen] = useState(false);
-  const [alertPrice, setAlertPrice] = useState("");
-  const [alertDir, setAlertDir] = useState<"above" | "below">("above");
-
+  const [months, setMonths] = useState(3);
+  const [alertOpen, setAlertOpen] = useState(false);
+  const [threshold, setThreshold] = useState("");
+  const [direction, setDirection] = useState<"above" | "below">("above");
   const { favorites, toggle } = useFavorites();
   const { alerts, add, remove, markTriggered } = useAlerts();
 
-  const active = CHART_INSTRUMENTS.find((i) => i.id === id) ?? CHART_INSTRUMENTS[0];
-
-  const groups = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    const match = (i: (typeof CHART_INSTRUMENTS)[number]) =>
-      !needle || i.label.toLowerCase().includes(needle) || i.id.toLowerCase().includes(needle);
-
-    const favItems = CHART_INSTRUMENTS.filter((i) => favorites.includes(i.id) && match(i));
-    const rest = CHART_GROUPS.map((g) => ({
-      title: g as string,
-      items: CHART_INSTRUMENTS.filter((i) => i.group === g && match(i)),
-    })).filter((g) => g.items.length > 0);
-
-    return favItems.length ? [{ title: "⭐ Favorites", items: favItems }, ...rest] : rest;
-  }, [q, favorites]);
-
-  // Price tracking for active alerts
-  const fetchQuotes = useServerFn(getQuotes);
-  const pending = alerts.filter((a) => !a.triggeredAt);
-  const watched = [...new Set(pending.map((a) => a.yahoo))].slice(0, 20);
-
-  const { data: quotes } = useQuery({
-    queryKey: ["quotes", watched],
-    queryFn: () => fetchQuotes({ data: { symbols: watched } }),
-    enabled: watched.length > 0,
-    refetchInterval: 60_000,
+  const active = REFERENCE_INSTRUMENTS.find((item) => item.id === id) ?? REFERENCE_INSTRUMENTS[0]!;
+  const supportedFavorites = REFERENCE_INSTRUMENTS.filter((item) => favorites.includes(item.id));
+  const pending = alerts.filter((alert) => alert.afterObservation && !alert.triggeredAt);
+  const watch = [...new Set(pending.map((alert) => alert.instrumentId))]
+    .filter((symbol) => REFERENCE_INSTRUMENTS.some((item) => item.id === symbol))
+    .sort();
+  const fetchChart = useServerFn(getReferenceChart);
+  const chart = useQuery({
+    queryKey: ["ecb-reference-chart", active.id, watch],
+    queryFn: () => fetchChart({ data: { instrument: active.id, watch } }),
+    staleTime: 5 * 60_000,
+    refetchInterval: 15 * 60_000,
   });
 
   useEffect(() => {
-    if (!quotes?.length) return;
-    const priceOf = new Map(quotes.map((q2) => [q2.symbol, q2.price]));
-    const hit = pending.filter((a) => {
-      const p = priceOf.get(a.yahoo);
-      if (p == null) return false;
-      return a.direction === "above" ? p >= a.price : p <= a.price;
+    if (!chart.data || chart.data.stale) return;
+    const hits = alerts.filter((alert) => {
+      const current = chart.data.latest[alert.instrumentId];
+      if (
+        !current ||
+        !alert.afterObservation ||
+        alert.triggeredAt ||
+        current.date <= alert.afterObservation
+      ) {
+        return false;
+      }
+      return alert.direction === "above"
+        ? current.rate >= alert.price
+        : current.rate <= alert.price;
     });
-    if (!hit.length) return;
-    hit.forEach((a) =>
-      toast.warning(`Alert: ${a.label}`, {
-        description: `Price ${a.direction === "above" ? "rose above" : "fell below"} ${a.price} (now ${priceOf.get(a.yahoo)?.toFixed(5)})`,
-      }),
-    );
-    markTriggered(hit.map((a) => a.id));
-  }, [quotes]);
+    if (!hits.length) return;
+    for (const alert of hits) toast.warning(`Reference-rate alert · ${alert.label}`);
+    markTriggered(hits.map((alert) => alert.id));
+  }, [alerts, chart.data, markTriggered]);
 
-  const submitAlert = () => {
-    const price = Number(alertPrice.replace(",", "."));
-    if (!Number.isFinite(price) || price <= 0) {
-      toast.error("Enter a valid price");
+  const last = chart.data?.points.at(-1);
+  const cutoff = last ? startDate(last.date, months) : "";
+  const visible = chart.data?.points.filter((point) => point.date >= cutoff) ?? [];
+  const previous = chart.data?.points.at(-2);
+  const change = last && previous ? (last.rate / previous.rate - 1) * 100 : null;
+
+  function submitAlert(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const price = Number(threshold.replace(",", "."));
+    if (!Number.isFinite(price) || price <= 0 || !last) {
+      toast.error("Enter a valid positive reference rate.");
       return;
     }
     add({
       instrumentId: active.id,
       label: active.label,
-      yahoo: active.yahoo,
-      direction: alertDir,
+      direction,
       price,
+      afterObservation: last.date,
     });
-    setAlertPrice("");
-    toast.success(`Alert set: ${active.label} ${alertDir === "above" ? "≥" : "≤"} ${price}`);
-  };
+    setThreshold("");
+    toast.success(`Alert saved · ${active.label}`);
+  }
 
   return (
-    <div className="relative h-[100dvh] w-full overflow-hidden bg-background">
-      <ClientOnly
-        fallback={
-          <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-            Loading chart…
-          </div>
-        }
-      >
-        <Suspense
-          fallback={
-            <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-              Loading chart…
-            </div>
-          }
-        >
-          <TradingViewChart
-            key={`${active.tv}-${interval}`}
-            symbol={active.tv}
-            interval={interval}
-          />
-        </Suspense>
-      </ClientOnly>
-
-      {/* Controls in the left corner */}
-      <div className="pointer-events-none absolute left-3 top-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-col gap-2">
-        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-card/95 p-1.5 shadow-[var(--shadow-card)] backdrop-blur">
-          <Button
-            size="sm"
-            variant={open ? "default" : "secondary"}
-            onClick={() => setOpen((v) => !v)}
-            className="gap-1.5"
-          >
-            {open ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
-            <span className="font-mono">{active.label}</span>
-          </Button>
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label="Add to favorites"
-            onClick={() => toggle(active.id)}
-          >
-            <Star
-              className={
-                favorites.includes(active.id)
-                  ? "h-4 w-4 fill-primary text-primary"
-                  : "h-4 w-4 text-muted-foreground"
-              }
-            />
-          </Button>
-          <div className="mx-1 h-5 w-px bg-border" />
-          {CHART_INTERVALS.map((t) => (
-            <Button
-              key={t.key}
-              size="sm"
-              variant={interval === t.key ? "default" : "ghost"}
-              onClick={() => setInterval(t.key)}
+    <>
+      <PageHeader title="Forex charts" subtitle="Daily reference rates" />
+      <div className="min-w-0 space-y-4 p-3 sm:p-6">
+        <Panel title={active.label} hint={last ? `Observation: ${last.date}` : undefined}>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Currency pair"
+              value={id}
+              onChange={(event) => setId(event.target.value)}
+              className="h-9 rounded-md border border-border bg-card px-2 text-sm font-medium"
             >
-              {t.label}
+              {[...new Set(REFERENCE_INSTRUMENTS.map((item) => item.group))].map((group) => (
+                <optgroup key={group} label={group}>
+                  {REFERENCE_INSTRUMENTS.filter((item) => item.group === group).map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label="Favourite pair"
+              aria-pressed={favorites.includes(active.id)}
+              onClick={() => toggle(active.id)}
+            >
+              <Star className={favorites.includes(active.id) ? "fill-primary text-primary" : ""} />
             </Button>
-          ))}
-        </div>
-
-        {/* Quick favorites */}
-        {favorites.length > 0 && (
-          <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-xl border border-border bg-card/95 p-1.5 shadow-[var(--shadow-card)] backdrop-blur">
-            {CHART_INSTRUMENTS.filter((i) => favorites.includes(i.id)).map((i) => (
-              <Button
-                key={i.id}
-                size="sm"
-                variant={i.id === id ? "default" : "ghost"}
-                className="font-mono"
-                onClick={() => setId(i.id)}
-              >
-                {i.label}
-              </Button>
-            ))}
-          </div>
-        )}
-
-        {open && (
-          <div className="pointer-events-auto w-[300px] rounded-xl border border-border bg-card/95 p-3 shadow-[var(--shadow-card)] backdrop-blur">
-            <Input
-              autoFocus
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Search symbol…"
-              className="mb-3"
-            />
-            <div className="max-h-[60dvh] space-y-4 overflow-y-auto pr-1">
-              {groups.map((g) => (
-                <div key={g.title}>
-                  <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {g.title}
-                  </p>
-                  <div className="space-y-0.5">
-                    {g.items.map((i) => (
-                      <div key={`${g.title}-${i.id}`} className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setId(i.id);
-                            setOpen(false);
-                          }}
-                          className={
-                            i.id === id
-                              ? "flex-1 rounded-md bg-primary/15 px-2 py-1.5 text-left font-mono text-sm text-primary"
-                              : "flex-1 rounded-md px-2 py-1.5 text-left font-mono text-sm text-muted-foreground hover:bg-muted"
-                          }
-                        >
-                          {i.label}
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Favorite ${i.label}`}
-                          onClick={() => toggle(i.id)}
-                          className="rounded-md p-1.5 hover:bg-muted"
-                        >
-                          <Star
-                            className={
-                              favorites.includes(i.id)
-                                ? "h-3.5 w-3.5 fill-primary text-primary"
-                                : "h-3.5 w-3.5 text-muted-foreground"
-                            }
-                          />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-              {groups.length === 0 && (
-                <p className="text-sm text-muted-foreground">No results.</p>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Alerty v pravom rohu */}
-      <div className="pointer-events-none absolute right-3 top-3 z-20 flex flex-col items-end gap-2">
-        <Button
-          size="sm"
-          variant={alertsOpen ? "default" : "secondary"}
-          onClick={() => setAlertsOpen((v) => !v)}
-          className="pointer-events-auto gap-1.5 shadow-[var(--shadow-card)]"
-        >
-          <Bell className="h-4 w-4" />
-          Alerty {pending.length > 0 && `(${pending.length})`}
-        </Button>
-
-        {alertsOpen && (
-          <div className="pointer-events-auto w-[300px] rounded-xl border border-border bg-card/95 p-3 shadow-[var(--shadow-card)] backdrop-blur">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              New alert · {active.label}
-            </p>
-            <div className="mb-2 flex gap-1">
-              <Button
-                size="sm"
-                className="flex-1"
-                variant={alertDir === "above" ? "default" : "outline"}
-                onClick={() => setAlertDir("above")}
-              >
-                Nad ↑
-              </Button>
-              <Button
-                size="sm"
-                className="flex-1"
-                variant={alertDir === "below" ? "default" : "outline"}
-                onClick={() => setAlertDir("below")}
-              >
-                Pod ↓
-              </Button>
-            </div>
-            <div className="flex gap-1.5">
-              <Input
-                value={alertPrice}
-                onChange={(e) => setAlertPrice(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && submitAlert()}
-                placeholder="Cena…"
-                inputMode="decimal"
-              />
-              <Button size="sm" onClick={submitAlert}>
-                Add
-              </Button>
-            </div>
-
-            <div className="mt-3 max-h-[45dvh] space-y-1 overflow-y-auto">
-              {alerts.length === 0 && (
-                <p className="text-xs text-muted-foreground">No alerts yet.</p>
-              )}
-              {alerts.map((a) => (
-                <div
-                  key={a.id}
-                  className="flex items-center gap-2 rounded-md border border-border px-2 py-1.5"
+            <div className="flex items-center gap-1" role="group" aria-label="Chart range">
+              {ranges.map((range) => (
+                <Button
+                  key={range.label}
+                  size="sm"
+                  variant={months === range.months ? "secondary" : "ghost"}
+                  aria-pressed={months === range.months}
+                  onClick={() => setMonths(range.months)}
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="font-mono text-sm text-foreground">
-                      {a.label} {a.direction === "above" ? "≥" : "≤"} {a.price}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">
-                      {a.triggeredAt
-                        ? `Triggered ${new Date(a.triggeredAt).toLocaleString("en-US")}`
-                        : "Waiting for price · checked every minute"}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label="Delete alert"
-                    onClick={() => remove(a.id)}
-                    className="rounded-md p-1.5 text-muted-foreground hover:bg-muted"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+                  {range.label}
+                </Button>
               ))}
             </div>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-expanded={alertOpen}
+              className="sm:ml-auto"
+              onClick={() => setAlertOpen(!alertOpen)}
+            >
+              <Bell /> Alerts {pending.length > 0 && `(${pending.length})`}
+            </Button>
           </div>
-        )}
+          {supportedFavorites.length > 0 && (
+            <div className="mb-4 flex flex-wrap gap-1" role="group" aria-label="Favourite pairs">
+              {supportedFavorites.map((item) => (
+                <Button
+                  key={item.id}
+                  size="sm"
+                  variant={item.id === id ? "secondary" : "ghost"}
+                  onClick={() => setId(item.id)}
+                >
+                  {item.label}
+                </Button>
+              ))}
+            </div>
+          )}
+          {alertOpen && (
+            <div className="mb-4 rounded-lg border border-border p-3">
+              <form onSubmit={submitAlert} className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Alert direction"
+                  value={direction}
+                  onChange={(event) =>
+                    setDirection(event.target.value === "above" ? "above" : "below")
+                  }
+                  className="h-9 rounded-md border border-border bg-card px-2 text-sm"
+                >
+                  <option value="above">At or above</option>
+                  <option value="below">At or below</option>
+                </select>
+                <Input
+                  aria-label="Reference-rate threshold"
+                  inputMode="decimal"
+                  placeholder="Reference rate"
+                  value={threshold}
+                  onChange={(event) => setThreshold(event.target.value)}
+                  className="w-36"
+                />
+                <Button size="sm" type="submit" disabled={!last || chart.data?.stale}>
+                  Add alert
+                </Button>
+              </form>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Alerts use new ECB daily observations while Charts is open.
+              </p>
+              <ul className="mt-2 space-y-1">
+                {alerts.map((alert) => (
+                  <li key={alert.id} className="flex items-center justify-between gap-2 text-sm">
+                    <span>
+                      {alert.label} {alert.direction === "above" ? "≥" : "≤"}{" "}
+                      {formatReferenceRate(alert.price)}
+                      <small className="ml-2 text-muted-foreground">
+                        {alert.triggeredAt
+                          ? "Triggered"
+                          : alert.afterObservation
+                            ? "Waiting for a new daily rate"
+                            : "Paused · recreate for ECB rates"}
+                      </small>
+                    </span>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`Delete alert for ${alert.label}`}
+                      onClick={() => remove(alert.id)}
+                    >
+                      <Trash2 />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {last && (
+            <div className="flex flex-wrap items-baseline gap-3">
+              <strong className="font-mono text-3xl">{formatReferenceRate(last.rate)}</strong>
+              {change !== null && (
+                <span className="font-mono text-sm text-muted-foreground">
+                  {change >= 0 ? "+" : ""}
+                  {change.toFixed(2)}%
+                </span>
+              )}
+              {chart.data?.stale && (
+                <span className="text-sm text-muted-foreground">
+                  Refresh unavailable · showing saved observations
+                </span>
+              )}
+            </div>
+          )}
+          <ClientOnly
+            fallback={
+              <p className="py-24 text-center text-sm text-muted-foreground">
+                Loading reference rates…
+              </p>
+            }
+          >
+            {visible.length > 0 ? (
+              <RateChart points={visible} />
+            ) : (
+              <div className="flex min-h-64 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+                <p>
+                  {chart.isPending
+                    ? "Loading reference rates…"
+                    : "Reference rates are currently unavailable."}
+                </p>
+                {!chart.isPending && (
+                  <Button size="sm" variant="outline" onClick={() => void chart.refetch()}>
+                    Retry
+                  </Button>
+                )}
+              </div>
+            )}
+          </ClientOnly>
+          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+            Source:{" "}
+            <a href={ECB_RATES_URL} target="_blank" rel="noreferrer" className="underline">
+              European Central Bank · free daily reference rates
+            </a>
+            .{" "}
+            {active.id.startsWith("EUR")
+              ? "Rates are published on working days for information purposes."
+              : "MARKETMIND calculates this pair from same-day ECB euro reference rates."}
+          </p>
+        </Panel>
       </div>
-    </div>
+    </>
   );
 }

@@ -1,3 +1,4 @@
+import { ECB_RATES_URL } from "@/lib/reference-charts";
 import { createFileRoute } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 
@@ -79,6 +80,7 @@ function PricingPage() {
   return (
     <>
       <PageHeader title="Pricing" subtitle="Cancel anytime · 7 days free" />
+      <p className="px-6 text-center text-xs text-muted-foreground">Chart reference rates are available free of charge from the <a href={ECB_RATES_URL} target="_blank" rel="noreferrer" className="underline">European Central Bank</a>.</p>
       <div className="stagger-children grid gap-5 p-6 lg:grid-cols-3">
         {plans.map((p) => (
           <div

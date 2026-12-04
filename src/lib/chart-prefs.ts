@@ -8,7 +8,7 @@ export type PriceAlert = {
   id: string;
   instrumentId: string;
   label: string;
-  yahoo: string;
+  afterObservation?: string;
   direction: "above" | "below";
   price: number;
   triggeredAt?: string;

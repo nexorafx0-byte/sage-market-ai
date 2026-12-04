@@ -1,3 +1,4 @@
+import { ECB_RATES_URL } from "@/lib/reference-charts";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { CheckCircle2, ArrowRight, LineChart } from "lucide-react";
@@ -115,6 +116,7 @@ function Landing() {
           <p className="mt-2 text-center text-sm text-muted-foreground">
             Compare plans. Listed features do not imply automatic trading or guaranteed outcomes.
           </p>
+          <p className="px-6 text-center text-xs text-muted-foreground">Chart reference rates are available free of charge from the <a href={ECB_RATES_URL} target="_blank" rel="noreferrer" className="underline">European Central Bank</a>.</p>
           <div className="stagger-children mt-10 grid gap-4 md:grid-cols-3">
             {plans.map((p) => (
               <div
