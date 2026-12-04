@@ -43,7 +43,7 @@ const tools: Tool[] = [
     note: "This is a central-bank overview with filtered calendar events, not a library of bank research reports or PDF forecasts." },
   { title: "Economic Calendar & News", category: "EVENTS THAT MATTER", icon: Newspaper, to: "/news",
     description: "Follow official economic releases and central bank decisions. Inside each instrument, Calendar focuses on its relevant currencies.",
-    steps: ["Open News and filter the calendar by impact, currency or a search term.", "Compare forecast and previous values. Use the AI button beside an event for an explanation of its possible market impact.", "For a pair-specific view, open an instrument → Calendar. Check release times before entering a trade."],
+    steps: ["Open News and filter the calendar by impact, currency or a search term.", "Compare published and previous values when available. Use the AI button beside an event for an explanation of its possible market impact.", "For a pair-specific view, open an instrument → Calendar. Check release times before entering a trade."],
     note: "External feeds may be delayed or unavailable. AI event explanations are analysis, not guaranteed reactions or automatic news alerts." },
   { title: "Charts & price alerts", category: "PRICE AND TIMING", icon: CandlestickChart, to: "/grafy",
     description: "Explore daily ECB reference rates for forex pairs, save favourites and set thresholds for new observations.",
@@ -68,10 +68,8 @@ const tools: Tool[] = [
 export function HomepageGuide() {
   return (
     <section id="funkcie" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-12 sm:px-6 sm:py-16">
-      <div className="mb-10 text-center">
-        <p className="text-xs font-medium uppercase tracking-widest text-primary">Explore your trading workspace</p>
-        <h2 className="mt-3 text-3xl font-semibold">Inside MARKETMIND</h2>
-        <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">Know what each tool is for, how to use it and what its data can tell you.</p>
+      <div className="mb-8">
+        <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Inside MARKETMIND</h2>
       </div>
       <div className="grid gap-5 md:grid-cols-2">
         {tools.map((tool, index) => (

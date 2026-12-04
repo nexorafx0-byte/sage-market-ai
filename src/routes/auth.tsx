@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { MarketmindBrand } from "@/components/marketmind-brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -81,9 +82,10 @@ function AuthPage() {
   };
 
   return (
-    <div className="flex min-h-[70vh] items-center justify-center px-4 py-12">
-      <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-[var(--shadow-card)]">
-        <h1 className="text-xl font-semibold tracking-tight">
+    <div className="marketmind-hero relative flex min-h-svh items-center justify-center px-4 py-12">
+      <div className="marketmind-preview w-full max-w-md rounded-xl border border-border bg-card p-6 sm:p-8">
+        <MarketmindBrand />
+        <h1 className="mt-7 font-display text-3xl font-bold tracking-tight">
           {mode === "signin" ? "Sign in" : "Sign up"}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -128,7 +130,9 @@ function AuthPage() {
           className="mt-4 w-full text-center text-xs text-muted-foreground hover:text-foreground"
           onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
         >
-          {mode === "signin" ? "Don't have an account? Sign up" : "Already have an account? Sign in"}
+          {mode === "signin"
+            ? "Don't have an account? Sign up"
+            : "Already have an account? Sign in"}
         </button>
       </div>
     </div>

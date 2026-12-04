@@ -4,7 +4,8 @@ import {
   BookOpen,
   ShieldCheck,
   Tags,
-  LineChart,
+  FlaskConical,
+  MessageSquareText,
   CandlestickChart,
   Newspaper,
 } from "lucide-react";
@@ -19,36 +20,50 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  useSidebar,
 } from "@/components/ui/sidebar";
+
+import { MarketmindBrand } from "@/components/marketmind-brand";
 
 const analysisItems = [
   { title: "AI market analysis", url: "/analyza", icon: Brain },
   { title: "Charts", url: "/grafy", icon: CandlestickChart },
   { title: "News", url: "/news", icon: Newspaper },
-  { title: "AI chat", url: "/ai-chat", icon: Brain },
+  { title: "AI chat", url: "/ai-chat", icon: MessageSquareText },
 ];
 
 const tradingItems = [
   { title: "Journal", url: "/journal", icon: BookOpen },
-  { title: "Backtesting Lab", url: "/backtesting", icon: CandlestickChart },
+  { title: "Backtesting Lab", url: "/backtesting", icon: FlaskConical },
   { title: "Risk manager", url: "/risk", icon: ShieldCheck },
   { title: "Pricing", url: "/cennik", icon: Tags },
 ];
 
+export const workspaceGroups = [
+  { title: "Analysis", items: analysisItems },
+  { title: "Trading", items: tradingItems },
+] as const;
+
 export function AppSidebar() {
-  const { state } = useSidebar();
-  const collapsed = state === "collapsed";
-  const pathname = useRouterState({ select: (r) => r.location.pathname });
+  const pathname = useRouterState({ select: (r) => r.location.pathname.replace(/\/$/, "") });
 
   const renderItems = (items: typeof analysisItems) => (
     <SidebarMenu>
       {items.map((item) => (
         <SidebarMenuItem key={item.url}>
-          <SidebarMenuButton asChild isActive={pathname === item.url} tooltip={item.title}>
-            <Link to={item.url} className="group flex items-center gap-2">
-              <item.icon className="h-4 w-4 transition-transform duration-300 group-hover:scale-110 group-hover:text-primary" />
-              {!collapsed && <span>{item.title}</span>}
+          <SidebarMenuButton
+            asChild
+            isActive={pathname === item.url}
+            tooltip={item.title}
+            className="h-9 gap-2.5 rounded-md data-[active=true]:bg-primary/10 data-[active=true]:text-primary"
+          >
+            <Link
+              to={item.url}
+              aria-current={pathname === item.url ? "page" : undefined}
+              aria-label={item.title}
+              className="flex items-center gap-2"
+            >
+              <item.icon className="size-4 shrink-0" />
+              <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
             </Link>
           </SidebarMenuButton>
         </SidebarMenuItem>
@@ -58,28 +73,18 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader>
-        <div className="flex items-center gap-2 px-2 py-1.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-[var(--shadow-glow)] transition-transform duration-500 hover:rotate-6 hover:scale-110">
-            <LineChart className="h-4 w-4" />
-          </span>
-          {!collapsed && (
-            <div className="leading-tight">
-              <div className="text-shimmer text-sm font-semibold tracking-tight">MARKETMIND</div>
-              <div className="text-[11px] text-muted-foreground">AI platform</div>
-            </div>
-          )}
-        </div>
+      <SidebarHeader className="border-b border-sidebar-border p-3 group-data-[collapsible=icon]:px-1.5">
+        <MarketmindBrand />
       </SidebarHeader>
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Analysis</SidebarGroupLabel>
-          <SidebarGroupContent>{renderItems(analysisItems)}</SidebarGroupContent>
-        </SidebarGroup>
-        <SidebarGroup>
-          <SidebarGroupLabel>Trading</SidebarGroupLabel>
-          <SidebarGroupContent>{renderItems(tradingItems)}</SidebarGroupContent>
-        </SidebarGroup>
+      <SidebarContent className="gap-1 pt-2">
+        {workspaceGroups.map(({ title, items }) => (
+          <SidebarGroup key={title}>
+            <SidebarGroupLabel className="font-mono text-[10px] uppercase tracking-[0.13em]">
+              {title}
+            </SidebarGroupLabel>
+            <SidebarGroupContent>{renderItems(items)}</SidebarGroupContent>
+          </SidebarGroup>
+        ))}
       </SidebarContent>
     </Sidebar>
   );

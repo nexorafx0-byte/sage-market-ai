@@ -12,9 +12,11 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="animate-rise flex flex-wrap items-end justify-between gap-4 border-b border-border bg-card px-6 py-6">
+    <div className="marketmind-page-header flex flex-wrap items-end justify-between gap-3 border-b border-border px-4 py-5 sm:px-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">{title}</h1>
+        <h1 className="font-display text-[clamp(1.6rem,3vw,2.1rem)] font-bold leading-tight tracking-tight text-foreground">
+          {title}
+        </h1>
         {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
       {actions}
@@ -38,18 +40,18 @@ export function Panel({
   return (
     <section
       className={cn(
-        "card-luxe animate-rise rounded-xl border border-border bg-card shadow-[var(--shadow-card)]",
+        "min-w-0 rounded-xl border border-border bg-card shadow-[var(--shadow-card)]",
         className,
       )}
     >
-      <header className="flex items-center justify-between gap-3 border-b border-border px-5 py-3.5">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
         <div>
           <h2 className="text-sm font-semibold tracking-tight text-foreground">{title}</h2>
           {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         </div>
         {action}
       </header>
-      <div className="p-5">{children}</div>
+      <div className="p-4 sm:p-5">{children}</div>
     </section>
   );
 }
@@ -67,9 +69,7 @@ export function Stat({
 }) {
   return (
     <div className="card-luxe rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)]">
-      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {label}
-      </div>
+      <div className="text-xs font-medium text-muted-foreground">{label}</div>
       <div className="mt-2 font-mono text-2xl font-semibold text-foreground">{value}</div>
       {delta && (
         <div

@@ -1,7 +1,15 @@
 import { ECB_RATES_URL } from "@/lib/reference-charts";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { CheckCircle2, ArrowRight, LineChart } from "lucide-react";
+import {
+  CheckCircle2,
+  ArrowRight,
+  ArrowUpRight,
+  ChartNoAxesCombined,
+  CalendarDays,
+  FlaskConical,
+} from "lucide-react";
+import { MarketmindBrand } from "@/components/marketmind-brand";
 import { HomepageGuide, HomepageWorkflow } from "@/components/homepage-guide";
 import overview from "@/assets/marketmind-overview.asset.json";
 
@@ -31,10 +39,54 @@ export const Route = createFileRoute("/")({
 });
 
 const plans = [
-  { name: "Free", price: "0", period: "first month", items: ["AI macro analysis", "Currency Strength", "Fundamental Score", "News calendar"] },
-  { name: "Monthly", price: "79", period: "month", highlight: true, items: ["Everything in Free", "COT & seasonality", "Supply & Demand", "Journal & trading plan", "Risk manager", "Daily & Weekly Bias"] },
-  { name: "Yearly", price: "900", period: "year · save 48 €", items: ["Everything in Monthly", "Real-time AI alerts", "Mobile app", "Priority support"] },
+  {
+    name: "Free",
+    price: "0",
+    period: "first month",
+    items: ["AI macro analysis", "Currency Strength", "Fundamental Score", "News calendar"],
+  },
+  {
+    name: "Monthly",
+    price: "79",
+    period: "month",
+    highlight: true,
+    items: [
+      "Everything in Free",
+      "COT & seasonality",
+      "Supply & Demand",
+      "Journal & trading plan",
+      "Risk manager",
+      "Daily & Weekly Bias",
+    ],
+  },
+  {
+    name: "Yearly",
+    price: "900",
+    period: "year · save 48 €",
+    items: ["Everything in Monthly", "Real-time AI alerts", "Mobile app", "Priority support"],
+  },
 ];
+
+const keyTools = [
+  {
+    title: "Market analysis",
+    to: "/analyza",
+    icon: ChartNoAxesCombined,
+    description: "Compare fundamentals, positioning and seasonality by market.",
+  },
+  {
+    title: "Economic calendar",
+    to: "/news",
+    icon: CalendarDays,
+    description: "Track releases and central bank decisions in your time zone.",
+  },
+  {
+    title: "Backtesting Lab",
+    to: "/backtesting",
+    icon: FlaskConical,
+    description: "Replay historical candles and test your rules before trading.",
+  },
+] as const;
 
 function Landing() {
   const navigate = useNavigate();
@@ -51,15 +103,18 @@ function Landing() {
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-30 border-b border-border bg-background/80 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-6">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <LineChart className="h-5 w-5" />
-          </span>
-          <span className="text-sm font-semibold tracking-tight">MARKETMIND</span>
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-3 sm:px-7">
+          <MarketmindBrand />
           <nav className="ml-8 hidden gap-6 text-sm text-muted-foreground md:flex">
-            <a href="#funkcie" className="hover:text-foreground">Features</a>
-            <a href="#postup" className="hover:text-foreground">Workflow</a>
-            <Link to="/cennik" className="hover:text-foreground">Plans</Link>
+            <a href="#funkcie" className="hover:text-foreground">
+              Features
+            </a>
+            <a href="#postup" className="hover:text-foreground">
+              Workflow
+            </a>
+            <Link to="/cennik" className="hover:text-foreground">
+              Plans
+            </Link>
           </nav>
           <div className="ml-auto flex items-center gap-2">
             {authed ? (
@@ -71,7 +126,11 @@ function Landing() {
                 <Button variant="ghost" size="sm" onClick={() => navigate({ to: "/auth" })}>
                   Sign in
                 </Button>
-                <Button size="sm" onClick={() => navigate({ to: "/auth" })}>
+                <Button
+                  className="hidden min-[380px]:inline-flex"
+                  size="sm"
+                  onClick={() => navigate({ to: "/auth" })}
+                >
                   Try for free
                 </Button>
               </>
@@ -80,43 +139,89 @@ function Landing() {
         </div>
       </header>
 
-      <section className="relative overflow-hidden border-b border-border">
-        <img src={overview.url} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-top opacity-20" />
-        <div className="absolute inset-0 bg-background/70" />
-        <div className="relative mx-auto max-w-4xl px-6 py-14 text-center sm:py-16">
-          <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground">
-            <span className="h-1.5 w-1.5 rounded-full bg-success" />
-            Market context · positioning · historical patterns
-          </span>
-          <h1 className="mt-6 text-4xl font-bold leading-tight tracking-tight text-foreground sm:text-6xl">
-            MARKETMIND
-          </h1>
-          <p className="mx-auto mt-5 max-w-2xl text-base text-muted-foreground sm:text-lg">
-            Fundamental analysis, COT, seasonality and AI market context.
-            Inspect charts, plan your risk and record your trades in one workspace.
-          </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Button size="lg" onClick={() => navigate({ to: authed ? "/analyza" : "/auth" })}>
-              {authed ? "Open analysis" : "Start for free"}
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </Button>
-            <Button variant="outline" size="lg" onClick={() => navigate({ to: "/analyza" })}>
-              See the AI analysis
-            </Button>
+      <section className="marketmind-hero relative overflow-hidden border-b border-border">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-7 sm:py-18 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:gap-14 lg:py-24">
+          <div className="min-w-0">
+            <h1 className="font-display text-[clamp(2.85rem,6.35vw,5.6rem)] font-bold leading-[0.98] tracking-[-0.065em]">
+              Build your
+              <br />
+              market <span className="text-primary">view.</span>
+            </h1>
+            <p className="mt-5 max-w-md text-sm leading-7 text-muted-foreground sm:text-base">
+              Read fundamentals, COT positioning and seasonality in one workspace. Then test the
+              idea on historical candles and record it in your journal.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-2.5">
+              <Button size="lg" onClick={() => navigate({ to: authed ? "/analyza" : "/auth" })}>
+                {authed ? "Open workspace" : "Start for free"} <ArrowRight />
+              </Button>
+              <Button asChild size="lg" variant="outline">
+                <a href="#funkcie">Explore tools</a>
+              </Button>
+            </div>
           </div>
+          <figure className="marketmind-preview min-w-0 overflow-hidden rounded-xl border border-border bg-card">
+            <figcaption className="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5 sm:px-4">
+              <span className="font-mono text-[10px] uppercase tracking-[0.13em] text-muted-foreground">
+                MARKETMIND · Analysis preview
+              </span>
+              <Link
+                to="/analyza"
+                aria-label="Open market analysis"
+                className="rounded-sm text-primary hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+              >
+                <ArrowUpRight className="size-4" />
+              </Link>
+            </figcaption>
+            <img
+              src={overview.url}
+              alt="MARKETMIND market analysis dashboard with instrument scores and chart"
+              className="aspect-[16/10] w-full object-cover object-left-top"
+              fetchPriority="high"
+            />
+          </figure>
         </div>
       </section>
+      <nav
+        aria-label="Featured MARKETMIND tools"
+        className="mx-auto grid max-w-7xl gap-px px-4 pt-6 sm:grid-cols-3 sm:px-7 sm:pt-8"
+      >
+        {keyTools.map(({ title, to, icon: Icon, description }) => (
+          <Link
+            key={to}
+            to={to}
+            className="group flex min-w-0 items-start gap-3 border border-border bg-card/60 p-4 hover:border-primary/40 hover:bg-card focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-primary sm:p-5"
+          >
+            <Icon className="mt-0.5 size-5 shrink-0 text-primary" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-base font-semibold">{title}</span>
+              <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                {description}
+              </span>
+            </span>
+            <ArrowUpRight className="size-4 shrink-0 text-muted-foreground group-hover:text-primary" />
+          </Link>
+        ))}
+      </nav>
 
       <HomepageGuide />
       <HomepageWorkflow />
 
       <section id="cennik" className="border-t border-border bg-card/30 py-20">
         <div className="mx-auto max-w-5xl px-6">
-          <h2 className="text-center text-2xl font-bold tracking-tight sm:text-3xl">Pricing</h2>
+          <h2 className="text-center font-display text-3xl font-bold tracking-tight sm:text-4xl">
+            Pricing
+          </h2>
           <p className="mt-2 text-center text-sm text-muted-foreground">
             Compare plans. Listed features do not imply automatic trading or guaranteed outcomes.
           </p>
-          <p className="px-6 text-center text-xs text-muted-foreground">Chart reference rates are available free of charge from the <a href={ECB_RATES_URL} target="_blank" rel="noreferrer" className="underline">European Central Bank</a>.</p>
+          <p className="px-6 text-center text-xs text-muted-foreground">
+            Chart reference rates are available free of charge from the{" "}
+            <a href={ECB_RATES_URL} target="_blank" rel="noreferrer" className="underline">
+              European Central Bank
+            </a>
+            .
+          </p>
           <div className="stagger-children mt-10 grid gap-4 md:grid-cols-3">
             {plans.map((p) => (
               <div
@@ -161,7 +266,9 @@ function Landing() {
       <footer className="border-t border-border py-8">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 text-xs text-muted-foreground">
           <span>© {new Date().getFullYear()} MARKETMIND</span>
-          <Link to="/auth" className="hover:text-foreground">Sign in</Link>
+          <Link to="/auth" className="hover:text-foreground">
+            Sign in
+          </Link>
         </div>
       </footer>
     </div>
