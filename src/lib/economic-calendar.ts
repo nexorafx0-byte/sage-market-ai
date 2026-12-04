@@ -43,3 +43,22 @@ export function calendarWeek(today: string) {
   const start = addCalendarDays(today, -((weekday + 6) % 7));
   return { start, end: addCalendarDays(start, 6) };
 }
+
+export function calendarMonth(day: string) {
+  const start = `${day.slice(0, 7)}-01`;
+  const last = new Date(`${start}T12:00:00Z`);
+  last.setUTCMonth(last.getUTCMonth() + 1, 0);
+  return { start, end: last.toISOString().slice(0, 10) };
+}
+
+export function calendarEventsInRange(
+  events: CalendarEvent[],
+  { start, end }: { start: string; end: string },
+  currencies: string[],
+) {
+  return events.filter((event) => {
+    if (!currencies.includes(event.country)) return false;
+    const day = eventDay(event);
+    return day >= start && day <= end;
+  });
+}

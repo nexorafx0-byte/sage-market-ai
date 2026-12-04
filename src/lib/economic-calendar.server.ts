@@ -5,7 +5,12 @@ import ICAL from "ical.js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { centralBankSources } from "./central-bank-schedules.server";
-import { addCalendarDays, calendarDay, type CalendarEvent } from "./economic-calendar";
+import {
+  addCalendarDays,
+  calendarDay,
+  calendarMonth,
+  type CalendarEvent,
+} from "./economic-calendar";
 
 type EventRow = Database["public"]["Tables"]["economic_events"]["Insert"];
 type Source = {
@@ -255,7 +260,12 @@ type CalendarFeed = { calendar: CalendarEvent[]; calendarSources: SourceStatus[]
 
 function range() {
   const today = calendarDay(new Date());
-  return { start: addCalendarDays(today, -9), end: addCalendarDays(today, 31) };
+  const monthStart = calendarMonth(today).start;
+  const recent = addCalendarDays(today, -9);
+  return {
+    start: addCalendarDays(monthStart < recent ? monthStart : recent, -1),
+    end: addCalendarDays(today, 32),
+  };
 }
 
 async function readCalendar(): Promise<CalendarFeed> {

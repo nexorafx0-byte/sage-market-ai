@@ -351,7 +351,7 @@ export function InstrumentDetailDialog({
               <TabsTrigger value="cot">COT</TabsTrigger>
               <TabsTrigger value="seasonality">Seasonality</TabsTrigger>
               <TabsTrigger value="bank">Bank reports</TabsTrigger>
-              <TabsTrigger value="calendar">Calendar</TabsTrigger>
+              <TabsTrigger value="calendar">News &amp; calendar</TabsTrigger>
             </TabsList>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
