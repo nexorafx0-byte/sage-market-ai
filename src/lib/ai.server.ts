@@ -20,7 +20,7 @@ const BodySchema = z.object({
       country: z.string(),
       date: z.string(),
       impact: z.string(),
-      forecast: z.string().optional().default(""),
+      actual: z.string().optional().default(""),
       previous: z.string().optional().default(""),
     })
     .optional(),
@@ -38,14 +38,17 @@ async function buildContext(): Promise<string> {
   });
   const cal = calendar
     .filter((e) => e.impact === "High" || e.impact === "Medium")
-    .map((e) => `${e.date} ${e.country} ${e.title} [${e.impact}] f:${e.forecast || "-"} p:${e.previous || "-"}`);
+    .map(
+      (e) =>
+        `${e.date} ${e.country} ${e.title} [${e.impact}] actual:${e.actual || "-"} previous:${e.previous || "-"}`,
+    );
   const heads = news.slice(0, 30).map((n) => `- ${n.title} (${n.source})`);
   return [
     `Now: ${new Date().toISOString()}`,
     `COT report date: ${analysis?.cotReportDate ?? "n/a"}`,
     "## Fundamental scores (-10..+10, real data: CFTC, BIS, World Bank, OECD, Yahoo)",
     ...rows,
-    "## Forex Factory calendar this week (High/Medium)",
+    "## Official economic calendar this week (High/Medium)",
     ...cal,
     "## Latest headlines",
     ...heads,
@@ -80,7 +83,7 @@ export async function handleAi(request: Request): Promise<Response> {
     messages = [
       {
         role: "user",
-        content: `Analyze this economic event: ${e.country} — ${e.title} (${e.impact} impact) at ${e.date}. Forecast: ${e.forecast || "n/a"}, Previous: ${e.previous || "n/a"}.\nExplain in max ~150 words: what it measures, what a beat vs miss means for ${e.country}, which pairs/assets are most affected and how, and how it fits the current fundamental scores.`,
+        content: `Analyze this economic event: ${e.country} — ${e.title} (${e.impact} impact) at ${e.date}. Actual: ${e.actual || "n/a"}, Previous: ${e.previous || "n/a"}.\nExplain in max ~150 words: what it measures, how a stronger or weaker reading could affect ${e.country}. Treat missing readings and consensus as unknown, which pairs/assets are most affected and how, and how it fits the current fundamental scores.`,
       },
     ];
   } else {

@@ -65,7 +65,10 @@ export const generateBias = createServerFn({ method: "POST" })
     });
     const cal = calendar
       .filter((e) => e.impact === "High")
-      .map((e) => `${e.date} ${e.country} ${e.title} f:${e.forecast || "-"} p:${e.previous || "-"}`);
+      .map(
+        (e) =>
+          `${e.date} ${e.country} ${e.title} actual:${e.actual || "-"} previous:${e.previous || "-"}`,
+      );
 
     const prompt = `Now: ${new Date().toISOString()}
 Instruments with real fundamental data:
@@ -103,7 +106,10 @@ For EVERY instrument above return a daily and weekly directional bias with your 
     };
 
     const releaseLease = () =>
-      sb.from("ai_bias_reports").update({ lease_until: new Date(0).toISOString() }).eq("user_id", context.userId);
+      sb
+        .from("ai_bias_reports")
+        .update({ lease_until: new Date(0).toISOString() })
+        .eq("user_id", context.userId);
 
     const res = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
       method: "POST",
@@ -126,7 +132,8 @@ For EVERY instrument above return a daily and weekly directional bias with your 
     if (!res.ok || !res.body) {
       let safe = "";
       try {
-        safe = ((await res.json()) as { message?: string; error?: { message?: string } }).message ?? "";
+        safe =
+          ((await res.json()) as { message?: string; error?: { message?: string } }).message ?? "";
       } catch {}
       const msg =
         res.status === 402
@@ -136,7 +143,11 @@ For EVERY instrument above return a daily and weekly directional bias with your 
             : safe || `AI request failed (${res.status}).`;
       await sb
         .from("ai_bias_reports")
-        .update({ paused_reason: msg, paused_status: res.status, lease_until: new Date(0).toISOString() })
+        .update({
+          paused_reason: msg,
+          paused_status: res.status,
+          lease_until: new Date(0).toISOString(),
+        })
         .eq("user_id", context.userId);
       throw new Error(msg);
     }

@@ -1,15 +1,14 @@
-// Economic calendar (Forex Factory feed) + market news headlines (server-only).
+import { getOfficialCalendar } from "./economic-calendar.server";
+import { calendarDay, calendarWeek, eventDay } from "./economic-calendar";
 
-export type CalendarEvent = {
-  id: string;
-  title: string;
-  country: string;
-  date: string; // ISO
-  impact: "High" | "Medium" | "Low" | "Holiday" | string;
-  forecast: string;
-  previous: string;
-  actual?: string;
-};
+export async function fetchCalendar() {
+  const { calendar } = await getOfficialCalendar();
+  const { start, end } = calendarWeek(calendarDay(new Date()));
+  return calendar.filter((event) => {
+    const day = eventDay(event);
+    return day >= start && day <= end;
+  });
+}
 
 export type NewsItem = {
   id: string;
@@ -18,8 +17,6 @@ export type NewsItem = {
   source: string;
   pubDate: string;
 };
-
-const CALENDAR_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json";
 
 const NEWS_FEEDS: { url: string; source: string }[] = [
   { url: "https://www.investing.com/rss/news_1.rss", source: "Forex" },
@@ -30,7 +27,7 @@ const NEWS_FEEDS: { url: string; source: string }[] = [
 
 type CacheEntry<T> = { at: number; data: T };
 const cache = new Map<string, CacheEntry<unknown>>();
-const TTL = 60 * 1000; // 1 minute — Forex Factory blocks more frequent polling
+const TTL = 60 * 1000; // One minute
 
 async function cached<T>(key: string, loader: () => Promise<T>): Promise<T> {
   const hit = cache.get(key) as CacheEntry<T> | undefined;
@@ -38,31 +35,6 @@ async function cached<T>(key: string, loader: () => Promise<T>): Promise<T> {
   const data = await loader();
   cache.set(key, { at: Date.now(), data });
   return data;
-}
-
-export async function fetchCalendar(): Promise<CalendarEvent[]> {
-  return cached("calendar", async () => {
-    try {
-      const res = await fetch(CALENDAR_URL, {
-        headers: { "user-agent": "Mozilla/5.0", accept: "application/json" },
-        signal: AbortSignal.timeout(12000),
-      });
-      if (!res.ok) return [];
-      const raw = (await res.json()) as Array<Record<string, string>>;
-      if (!Array.isArray(raw)) return [];
-      return raw.map((e, i) => ({
-        id: `${e['date'] ?? i}-${e['title'] ?? i}-${i}`,
-        title: String(e['title'] ?? ""),
-        country: String(e['country'] ?? "All"),
-        date: String(e['date'] ?? ""),
-        impact: String(e['impact'] ?? "Low"),
-        forecast: String(e['forecast'] ?? ""),
-        previous: String(e['previous'] ?? ""),
-      }));
-    } catch {
-      return [];
-    }
-  });
 }
 
 function decode(text: string): string {
@@ -86,7 +58,7 @@ function parseRss(xml: string, source: string): NewsItem[] {
     const title = decode(body.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "");
     const link = decode(body.match(/<link[^>]*>([\s\S]*?)<\/link>/i)?.[1] ?? "");
     const pubDate = decode(body.match(/<pubDate[^>]*>([\s\S]*?)<\/pubDate>/i)?.[1] ?? "");
-    if (!title) continue;
+    if (!title || !/^https?:\/\//i.test(link)) continue;
     items.push({ id: `${source}-${link || title}`, title, link, source, pubDate });
   }
   return items;
