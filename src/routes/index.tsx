@@ -145,19 +145,19 @@ function Landing() {
         </div>
       </header>
 
-      <section className="marketmind-hero relative overflow-hidden border-b border-border">
+      <section className="marketmind-hero landing-motion relative overflow-hidden border-b border-border">
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-7 sm:py-18 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:gap-14 lg:py-24">
           <div className="min-w-0">
-            <h1 className="font-display text-[clamp(2.85rem,6.35vw,5.6rem)] font-bold leading-[0.98] tracking-[-0.065em]">
+            <h1 className="landing-enter font-display text-[clamp(2.85rem,6.35vw,5.6rem)] font-bold leading-[0.98] tracking-[-0.065em]">
               Build your
               <br />
               market <span className="text-primary">view.</span>
             </h1>
-            <p className="mt-5 max-w-md text-sm leading-7 text-muted-foreground sm:text-base">
+            <p className="landing-enter landing-copy mt-5 max-w-md text-sm leading-7 text-muted-foreground sm:text-base">
               Read fundamentals, COT positioning and seasonality in one workspace. Then test the
               idea on historical candles and record it in your journal.
             </p>
-            <div className="mt-7 flex flex-wrap gap-2.5">
+            <div className="landing-enter landing-actions mt-7 flex flex-wrap gap-2.5">
               <Button size="lg" onClick={() => navigate({ to: authed ? "/analyza" : "/auth" })}>
                 {authed ? "Open workspace" : "Start for free"} <ArrowRight />
               </Button>
@@ -166,7 +166,7 @@ function Landing() {
               </Button>
             </div>
           </div>
-          <figure className="marketmind-preview min-w-0 overflow-hidden rounded-xl border border-border bg-card">
+          <figure className="landing-enter landing-preview marketmind-preview relative min-w-0 overflow-hidden rounded-xl border border-border bg-card">
             <figcaption className="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5 sm:px-4">
               <span className="font-mono text-[10px] uppercase tracking-[0.13em] text-muted-foreground">
                 MARKETMIND · Analysis preview
@@ -196,7 +196,7 @@ function Landing() {
           <Link
             key={to}
             to={to}
-            className="group flex min-w-0 items-start gap-3 border border-border bg-card/60 p-4 hover:border-primary/40 hover:bg-card focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-primary sm:p-5"
+            className="landing-tool group flex min-w-0 items-start gap-3 border border-border bg-card/60 p-4 hover:border-primary/40 hover:bg-card focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-primary sm:p-5"
           >
             <Icon className="mt-0.5 size-5 shrink-0 text-primary" />
             <span className="min-w-0 flex-1">
