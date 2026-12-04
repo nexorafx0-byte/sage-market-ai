@@ -148,7 +148,7 @@ function Landing() {
                 <Button
                   className="mt-6 w-full"
                   variant={p.highlight ? "default" : "outline"}
-                  onClick={() => navigate({ to: "/auth" })}
+                  onClick={() => navigate({ to: "/cennik" })}
                 >
                   Choose {p.name}
                 </Button>

@@ -1,3 +1,4 @@
+import { requireMarketmindAccess } from "./access-middleware";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -12,6 +13,7 @@ const input = z.object({
 });
 
 export const getReferenceChart = createServerFn({ method: "GET" })
+  .middleware([requireMarketmindAccess])
   .inputValidator((data: z.input<typeof input>) => input.parse(data))
   .handler(async ({ data }) => {
     const { getReferenceChartData } = await import("./reference-charts.server");

@@ -130,6 +130,32 @@ export type Database = {
         }
         Relationships: []
       }
+      marketmind_memberships: {
+        Row: {
+          user_id: string
+          trial_ends_at: string | null
+          stripe_customer_id: string | null
+          paid_until: string | null
+          billing_checked_at: string | null
+          checkout_lease_until: string | null
+        }
+        Insert: {
+          user_id: string
+          trial_ends_at?: string | null
+          stripe_customer_id?: string | null
+          paid_until?: string | null
+          billing_checked_at?: string | null
+          checkout_lease_until?: string | null
+        }
+        Update: {
+          trial_ends_at?: string | null
+          stripe_customer_id?: string | null
+          paid_until?: string | null
+          billing_checked_at?: string | null
+          checkout_lease_until?: string | null
+        }
+        Relationships: []
+      }
       economic_calendar_sources: {
         Row: {
           currency: string
@@ -451,6 +477,9 @@ export type Database = {
         Args: { p_source: string; p_events: Json; p_today: string }
         Returns: undefined
       }
+      marketmind_has_access: { Args: Record<never, never>; Returns: boolean }
+      marketmind_access_status: { Args: Record<never, never>; Returns: Json }
+      start_marketmind_trial: { Args: Record<never, never>; Returns: undefined }
       claim_economic_calendar_sync: {
         Args: { p_token: string }
         Returns: boolean

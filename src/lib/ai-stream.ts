@@ -1,11 +1,16 @@
+import { supabase } from "@/integrations/supabase/client";
+
 export async function streamAi(
   body: unknown,
   onText: (full: string) => void,
   signal?: AbortSignal,
 ): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error("Sign in to MARKETMIND.");
   const res = await fetch("/api/ai", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify(body),
     signal,
   });
