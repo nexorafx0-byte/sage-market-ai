@@ -15,6 +15,13 @@
       "when": 1793952565433,
       "tag": "0001_create_backtesting_lab",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796373087320,
+      "tag": "0002_official_economic_calendar",
+      "breakpoints": true
     }
   ]
 }

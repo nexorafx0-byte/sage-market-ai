@@ -35,3 +35,10 @@
 - [ ] Add performance statistics, equity curve, drawings and notes
 - [ ] Add user-owned Cloud persistence with secure access rules
 - [ ] Verify real-data/demo states, replay, trading, saving and mobile layout
+
+# Official economic calendar
+- [ ] Replace third-party calendar with attributed official release schedules
+- [ ] Store events and synchronization health with protected scheduled updates
+- [ ] Add horizons, currency/impact filters, time zones, actual/previous and event details
+- [ ] Connect instrument calendars and AI context without consensus forecasts
+- [ ] Verify source coverage, security, synchronization and desktop/mobile flows

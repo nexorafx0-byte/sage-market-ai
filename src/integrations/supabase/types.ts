@@ -130,6 +130,129 @@ export type Database = {
         }
         Relationships: []
       }
+      economic_calendar_sources: {
+        Row: {
+          currency: string
+          event_count: number
+          last_attempt_at: string | null
+          last_success_at: string | null
+          message: string | null
+          source_key: string
+          source_name: string
+          source_url: string
+          status: string
+          terms_url: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          currency: string
+          event_count?: number
+          last_attempt_at?: string | null
+          last_success_at?: string | null
+          message?: string | null
+          source_key: string
+          source_name: string
+          source_url: string
+          status?: string
+          terms_url: string
+          updated_at?: string
+        }
+        Update: {
+          currency?: string
+          event_count?: number
+          last_attempt_at?: string | null
+          last_success_at?: string | null
+          message?: string | null
+          source_key?: string
+          source_name?: string
+          source_url?: string
+          status?: string
+          terms_url?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      economic_calendar_sync_lock: {
+        Row: {
+          id: boolean
+          locked_until: string
+          token: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          locked_until?: string
+          token?: string | null
+        }
+        Update: {
+          id?: boolean
+          locked_until?: string
+          token?: string | null
+        }
+        Relationships: []
+      }
+      economic_events: {
+        Row: {
+          actual: number | null
+          currency: string
+          event_date: string
+          event_name: string
+          event_time_utc: string | null
+          id: string
+          impact: string
+          indicator: string
+          previous: number | null
+          reference_period: string | null
+          release_url: string | null
+          source_key: string
+          source_name: string
+          source_url: string
+          time_confirmed: boolean
+          unit: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          actual?: number | null
+          currency: string
+          event_date: string
+          event_name: string
+          event_time_utc?: string | null
+          id: string
+          impact: string
+          indicator: string
+          previous?: number | null
+          reference_period?: string | null
+          release_url?: string | null
+          source_key: string
+          source_name: string
+          source_url: string
+          time_confirmed?: boolean
+          unit?: string
+          updated_at?: string
+        }
+        Update: {
+          actual?: number | null
+          currency?: string
+          event_date?: string
+          event_name?: string
+          event_time_utc?: string | null
+          id?: string
+          impact?: string
+          indicator?: string
+          previous?: number | null
+          reference_period?: string | null
+          release_url?: string | null
+          source_key?: string
+          source_name?: string
+          source_url?: string
+          time_confirmed?: boolean
+          unit?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       journal_trades: {
         Row: {
           account_id: string | null
@@ -324,6 +447,10 @@ export type Database = {
     }
     Functions: {
       claim_ai_bias: { Args: Record<PropertyKey, never>; Returns: boolean }
+      claim_economic_calendar_sync: {
+        Args: { p_token: string }
+        Returns: boolean
+      }
     }
     Enums: {
       account_connection_status: "manual" | "pending" | "connected" | "error"
