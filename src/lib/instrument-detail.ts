@@ -1,5 +1,6 @@
 // Deterministic detail data for a single instrument (macro sources + COT history).
 import type { FundamentRow } from "./mock-data";
+import type { CotCurrencyReal, InstrumentDetailReal } from "./market-types";
 
 export type CotWeek = {
   date: string;
@@ -59,6 +60,25 @@ export function forexPairCurrencies(pair: string): string[] {
   if (!/^[A-Z]{6}$/.test(pair)) return [];
   const currencies = [pair.slice(0, 3), pair.slice(3)];
   return currencies.every((currency) => FOREX_CURRENCIES.has(currency)) ? currencies : [];
+}
+
+/** Always keep both forex currencies, even with partial or older cached data. */
+export function cotCurrencyPanels(row: FundamentRow, detail?: InstrumentDetailReal | null): CotCurrencyReal[] {
+  const currencies = row.category === "Forex" ? forexPairCurrencies(row.pair) : [];
+  if (currencies.length) {
+    return currencies.map((currency) => detail?.cotCurrencies?.find((panel) => panel.currency === currency) ?? {
+      currency,
+      code: "—",
+      source: "CFTC Commitments of Traders (Legacy report)",
+      cot: { commercial: [], noncommercial: [], retail: [] },
+    });
+  }
+  return [{
+    currency: row.pair,
+    code: "—",
+    source: detail?.cotSource ?? "CFTC Commitments of Traders (Legacy report)",
+    cot: detail?.cot ?? { commercial: [], noncommercial: [], retail: [] },
+  }];
 }
 
 export const COT_GROUPS: {

@@ -25,9 +25,9 @@
 - [x] Verify both new pairs in the browser
 
 # COT currency breakdown
-- [ ] Show separate CFTC currency donuts for both sides of each forex pair
-- [ ] Include Commercial, Non-commercial and Small traders for each currency
-- [ ] Verify pair-specific COT data and states in the browser
+- [x] Show separate CFTC currency donuts for both sides of each forex pair
+- [x] Include Commercial, Non-commercial and Small traders for each currency
+- [x] Verify pair-specific COT data and states in the browser
 
 # Backtesting Lab
 - [ ] Build responsive Backtesting Lab with market/setup controls and Lightweight Charts

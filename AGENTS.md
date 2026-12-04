@@ -14,3 +14,4 @@ Homepage feature descriptions and usage guides live in HomepageGuide and Homepag
 
 - Fundamental analysis (src/lib/real-market.server.ts) gets policy rates, US CPI and prices from FRED public CSV (fredgraph.csv, no key); Yahoo Finance and BIS are not used there. Why: user chose FRED as the source, and the API key was invalid.
 - Seasonality (src/lib/seasonality.server.ts) uses key-free public CSV from FRED and the ECB; most crosses derive from FRED daily USD rates, while USDTRY and USDPLN derive from ECB daily euro reference rates. Why: every configured forex pair must be available without a market-data licence.
+- COT forex views resolve panels by currency identity and preserve both sides with explicit unavailable states; never reuse aggregate or base positions for a missing quote currency. Why: partial and older cached responses must not mislabel CFTC positions.

@@ -204,7 +204,7 @@ function AnalysisPage() {
         </div>
 
         <Tabs defaultValue="fundament">
-          <TabsList>
+          <TabsList className="h-auto max-w-full flex-wrap justify-start gap-1">
             <TabsTrigger value="fundament">Fundament</TabsTrigger>
             <TabsTrigger value="cot">COT</TabsTrigger>
             <TabsTrigger value="sezonnost">Seasonality</TabsTrigger>
@@ -273,7 +273,7 @@ function AnalysisPage() {
           </TabsContent>
 
           <TabsContent value="cot" className="animate-rise mt-5">
-            <div className="mb-5 rounded-lg border border-border bg-card p-4">
+            <div className="mb-5 min-w-0">
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold">COT data by instrument</span>
                 <select
