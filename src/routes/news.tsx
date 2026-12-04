@@ -136,7 +136,7 @@ function NewsPage() {
         <div className="min-w-0 space-y-5">
           <Panel
             title="Economic calendar"
-            hint={`${events.length} events · USD and CAD coverage`}
+            hint={`${events.length} events`}
             action={
               <Input
                 value={search}

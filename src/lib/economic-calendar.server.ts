@@ -4,6 +4,7 @@ import ICAL from "ical.js";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
+import { centralBankSources } from "./central-bank-schedules.server";
 import { addCalendarDays, calendarDay, type CalendarEvent } from "./economic-calendar";
 
 type EventRow = Database["public"]["Tables"]["economic_events"]["Insert"];
@@ -11,7 +12,7 @@ type Source = {
   key: string;
   name: string;
   url: string;
-  feed: string;
+  feed: string | null;
   currency: string;
   terms: string;
   parse: (text: string) => EventRow[];
@@ -171,6 +172,7 @@ const sources: Source[] = [
     terms: "https://www.bankofcanada.ca/terms/",
     parse: bocEvents,
   },
+  ...centralBankSources,
 ];
 
 async function addBlsValues(event: EventRow): Promise<EventRow> {
@@ -217,9 +219,11 @@ async function addBlsValues(event: EventRow): Promise<EventRow> {
 }
 
 async function loadSource(source: Source) {
-  const response = await fetch(source.feed, { signal: AbortSignal.timeout(10_000) });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const events = source.parse(await response.text());
+  const response = source.feed
+    ? await fetch(source.feed, { signal: AbortSignal.timeout(10_000) })
+    : null;
+  if (response && !response.ok) throw new Error(`HTTP ${response.status}`);
+  const events = source.parse(response ? await response.text() : "");
   if (!events.length) throw new Error("The official schedule contained no recognizable events.");
   const unique = [...new Map(events.map((event) => [event.id, event])).values()];
   return source.key === "bls" ? Promise.all(unique.map(addBlsValues)) : unique;
