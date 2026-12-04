@@ -1,4 +1,4 @@
-import { load } from "cheerio";
+import { load } from "cheerio/slim";
 import { fromZonedTime } from "date-fns-tz";
 import ICAL from "ical.js";
 
