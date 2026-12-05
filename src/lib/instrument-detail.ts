@@ -63,7 +63,7 @@ export function forexPairCurrencies(pair: string): string[] {
 }
 
 /** Always keep both forex currencies, even with partial or older cached data. */
-export function cotCurrencyPanels(row: FundamentRow, detail?: InstrumentDetailReal | null): CotCurrencyReal[] {
+export function cotCurrencyPanels(row: Pick<FundamentRow, "pair" | "category">, detail?: InstrumentDetailReal | null): CotCurrencyReal[] {
   const currencies = row.category === "Forex" ? forexPairCurrencies(row.pair) : [];
   if (currencies.length) {
     return currencies.map((currency) => detail?.cotCurrencies?.find((panel) => panel.currency === currency) ?? {

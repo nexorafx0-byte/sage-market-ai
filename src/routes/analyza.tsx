@@ -169,6 +169,7 @@ function AnalysisPage() {
 
   const rows = allRows.filter(
     (r) =>
+      r.pair !== "BTCUSD" &&
       (cat === "All" || r.category === cat) &&
       r.pair.toLowerCase().includes(q.trim().toLowerCase()),
   );
@@ -253,7 +254,7 @@ function AnalysisPage() {
                   ),
               )}
 
-              <AssetFundamentals category={cat} search={q} hasMacroResults={rows.length > 0} />
+              <AssetFundamentals category={cat} search={q} hasMacroResults={rows.length > 0} marketDetails={live?.details} />
 
               {rows.length === 0 && cat !== "Crypto" && cat !== "Stocks" && cat !== "All" && (
                 <p className="text-sm text-muted-foreground">No instrument matches the filter.</p>

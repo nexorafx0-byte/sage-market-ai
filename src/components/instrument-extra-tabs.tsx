@@ -80,7 +80,7 @@ function thisWeek(events: CalendarEvent[], updatedAt: string) {
   });
 }
 
-export function InstrumentBankReports({ row }: { row: FundamentRow }) {
+export function InstrumentBankReports({ row }: { row: Pick<FundamentRow, "pair" | "factors"> }) {
   const ccys = pairCurrencies(row.pair);
   const { data, isLoading } = useInstrumentCalendarFeed();
   const events = data
@@ -206,7 +206,7 @@ function EventList({
   );
 }
 
-export function InstrumentCalendar({ row }: { row: FundamentRow }) {
+export function InstrumentCalendar({ row }: { row: Pick<FundamentRow, "pair"> }) {
   const ccys = pairCurrencies(row.pair);
   const { data, isLoading, isError } = useInstrumentCalendarFeed();
   const month = data ? calendarMonth(calendarDay(new Date(data.updatedAt))) : null;

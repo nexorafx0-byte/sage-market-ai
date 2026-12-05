@@ -264,7 +264,7 @@ export function CotOverview({
   detail,
   reportDate,
 }: {
-  row: FundamentRow;
+  row: Pick<FundamentRow, "pair" | "category">;
   detail?: InstrumentDetailReal | null;
   reportDate?: string;
 }) {

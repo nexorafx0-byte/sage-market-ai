@@ -436,10 +436,13 @@ export async function buildMarketAnalysis(): Promise<MarketAnalysis> {
   return inflight;
 }
 
+const CRYPTO_COT = { ETHUSD: "146021", SOLUSD: "177741" } as const;
+
 async function buildFresh(): Promise<MarketAnalysis> {
   const codes = [
     ...Object.values(CCY).map((c) => c.cot),
     ...NON_FX.map((n) => n.cot),
+    ...Object.values(CRYPTO_COT),
   ].filter((v, i, a) => a.indexOf(v) === i);
 
   const [cot, rates, fredCpi, cpi, gdpG] = await Promise.all([
@@ -646,6 +649,14 @@ async function buildFresh(): Promise<MarketAnalysis> {
     };
   }
 
+  for (const [instrument, code] of Object.entries(CRYPTO_COT)) {
+    details[instrument] = {
+      cotSource: `CFTC Legacy report — ${instrument} futures (CME)`,
+      cot: cotPositions(cot.get(code) ?? []),
+      macro: [],
+    };
+  }
+
   // ---- Extended factors (OECD, FRED, CFTC retail) ----
   try {
     await enrichFactors(fundament, details, cot, {
@@ -789,7 +800,7 @@ const CCY_FRED: Record<Exclude<Ccy, "USD">, [string, boolean]> = {
 const NONFX_FRED: Record<string, string> = {
   COPPER: "PCOPPUSDM", "WTI (US Oil)": "DCOILWTICO", NATGAS: "DHHNGSP", WHEAT: "PWHEAMTUSDM",
   "US500 (S&P 500)": "SP500", "US100 (Nasdaq)": "NASDAQ100", "US30 (Dow)": "DJIA",
-  BTCUSD: "CBBTCUSD", "US_DXY (Dollar index)": "DTWEXBGS",
+  "US_DXY (Dollar index)": "DTWEXBGS",
 };
 
 async function batched<T, R>(items: T[], size: number, fn: (t: T) => Promise<R>): Promise<R[]> {
