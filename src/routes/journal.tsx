@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { calendarDay } from "@/lib/economic-calendar";
 import {
-  confluences,
   journalDate,
   numberFromJournal,
   outcomes,
@@ -312,27 +311,13 @@ function JournalPage() {
                   </select>
                 </Field>
               </div>
-              <fieldset className="flex flex-wrap gap-3 rounded-lg border border-border p-3 text-sm">
-                <legend className="px-1 text-xs text-muted-foreground">Entry confirmations</legend>
-                {confluences.map((item) => (
-                  <label key={item} className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      className="accent-primary"
-                      checked={form.checks?.includes(item) ?? false}
-                      onChange={(e) =>
-                        change(
-                          "checks",
-                          e.target.checked
-                            ? [...(form.checks ?? []), item]
-                            : form.checks?.filter((value) => value !== item),
-                        )
-                      }
-                    />
-                    {item}
-                  </label>
-                ))}
-              </fieldset>
+              <Field label="Why did you enter this trade?">
+                <Textarea
+                  value={form.entryReason ?? ""}
+                  onChange={(e) => change("entryReason", e.target.value)}
+                  placeholder="Describe the setup and what triggered your entry."
+                />
+              </Field>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Chart before trade">
                   <Input
@@ -353,7 +338,7 @@ function JournalPage() {
                 <Textarea
                   value={form.notes ?? ""}
                   onChange={(e) => change("notes", e.target.value)}
-                  placeholder="Why did you enter? What would you repeat or change?"
+                  placeholder="What would you repeat or change?"
                 />
               </Field>
               <div className="flex justify-end gap-2">
@@ -458,26 +443,6 @@ function JournalPage() {
               delta={`${stats.followed} / ${stats.withPlan} reviewed trades`}
             />
           </div>
-          <details className="mt-4 rounded-lg border border-border p-3">
-            <summary className="cursor-pointer text-sm font-medium">
-              Results by entry confirmation
-            </summary>
-            <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-              {confluences.map((item) => {
-                const group = summarizeJournal(
-                  shown.filter((trade) => trade.checks?.includes(item)),
-                );
-                return (
-                  <li key={item} className="flex justify-between gap-2 text-sm">
-                    <span>{item}</span>
-                    <span className="text-muted-foreground">
-                      {group.closed} closed · {percentage(group.winRate)}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </details>
         </Panel>
 
         <Panel title="Trade history" hint="Saved in this browser">
@@ -595,11 +560,6 @@ function JournalPage() {
                               {value}
                             </span>
                           ))}
-                        {trade.checks?.map((check) => (
-                          <span key={check} className="text-primary">
-                            {check}
-                          </span>
-                        ))}
                         {links.map(([value, label]) => {
                           const href = safeChartLink(value);
                           return (
@@ -617,6 +577,12 @@ function JournalPage() {
                           );
                         })}
                       </div>
+                      {trade.entryReason && (
+                        <div className="mt-2 text-xs">
+                          <p className="font-medium">Entry reason</p>
+                          <p className="whitespace-pre-wrap break-words">{trade.entryReason}</p>
+                        </div>
+                      )}
                       {trade.notes && (
                         <p className="mt-2 whitespace-pre-wrap break-words text-xs">
                           {trade.notes}

@@ -2,7 +2,6 @@ import { calendarDay, calendarWeek, addCalendarDays } from "./economic-calendar"
 
 export const outcomes = ["Open", "Win", "Loss", "BE"] as const;
 export type Outcome = (typeof outcomes)[number];
-export const confluences = ["Supply & Demand", "Volume Profile", "COT", "Seasonality"] as const;
 
 export type JournalTrade = {
   id: string;
@@ -21,7 +20,7 @@ export type JournalTrade = {
   realizedR?: string;
   plan?: "Yes" | "No" | "";
   bias?: "Positive" | "Neutral" | "Negative" | "";
-  checks?: (typeof confluences)[number][];
+  entryReason?: string;
   notes?: string;
   before: string;
   after: string;

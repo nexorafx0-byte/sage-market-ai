@@ -55,7 +55,7 @@ const tools: Tool[] = [
       "Send the question, read the response and ask a follow-up. Use Stop to interrupt generation."],
     note: "Verify numerical claims against their sources. Chat history is not permanently saved, and AI responses are not financial advice." },
   { title: "Journal", category: "REVIEW YOUR DECISIONS", icon: BookOpen, to: "/journal",
-    description: "Log trades with entry and exit, risk, confirmations and chart links. Review weekly results and how closely you followed your plan.",
+    description: "Log trades with entry and exit, risk, entry reasons and chart links. Review weekly results and how closely you followed your plan.",
     steps: ["Open Journal and select Add trade.", "Enter the market, date, direction and planned levels. Update the result and P/L after closing.", "Filter by week, account, market or result to review performance."],
     note: "Trades are saved only in this browser, not synced across devices. Journal does not automatically import trades or generate AI reviews." },
   { title: "Risk manager", category: "PLAN YOUR EXPOSURE", icon: ShieldCheck, to: "/risk",
