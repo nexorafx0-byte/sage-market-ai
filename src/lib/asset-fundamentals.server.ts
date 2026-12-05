@@ -6,16 +6,24 @@ type CompanyFacts = { facts?: { "us-gaap"?: Record<string, { units?: { USD?: Fac
 export function annualMetrics(data: CompanyFacts) {
   const gaap = data.facts?.["us-gaap"];
   return STOCK_METRICS.flatMap(({ label, tags }) => {
-    const latest = tags
+    const facts = tags
       .flatMap((tag) => gaap?.[tag]?.units?.USD ?? [])
       .filter((fact) => {
         if (fact.form !== "10-K" || !fact.start || !Number.isFinite(fact.val)) return false;
         const days = (Date.parse(fact.end) - Date.parse(fact.start)) / 86400000;
         return days >= 350 && days <= 380;
       })
-      .sort((a, b) => b.end.localeCompare(a.end) || b.filed.localeCompare(a.filed))[0];
+      .sort((a, b) => b.end.localeCompare(a.end) || b.filed.localeCompare(a.filed));
+    const periods = new Map<string, Fact>();
+    for (const fact of facts) {
+      if (!periods.has(fact.end)) periods.set(fact.end, fact);
+    }
+    const history = [...periods.values()]
+      .slice(0, 7)
+      .map(({ val, end }) => ({ value: val, periodEnd: end }));
+    const latest = history[0];
 
-    return latest ? [{ label, value: latest.val, periodEnd: latest.end }] : [];
+    return latest ? [{ label, ...latest, history }] : [];
   });
 }
 

@@ -8,6 +8,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { AssetOverall } from "@/components/asset-overall";
+import { cryptoScores, stockScores } from "@/lib/asset-overall";
 import { CotOverview } from "@/components/cot-overview";
 import { InstrumentBankReports, InstrumentCalendar } from "@/components/instrument-extra-tabs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -49,6 +51,9 @@ export function AssetFundamentals({
     staleTime: 60 * 60 * 1000,
     retry: false,
   });
+  const scores = stock
+    ? stockScores(metrics.data ?? [])
+    : cryptoScores(cryptoCot?.cot.noncommercial ?? []);
   const groups = [
     { title: "Crypto", assets: CRYPTO },
     { title: "Stocks", assets: STOCKS },
@@ -121,78 +126,81 @@ export function AssetFundamentals({
                 </TabsList>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
-                <TabsContent value="overall" className="m-0 max-w-3xl space-y-4">
-                  {crypto && (
-                    <>
-                      {latestCot && (
-                        <p className="rounded-lg border border-border p-3 text-sm">
-                          CFTC non-commercial net position · {latestCot.net.toLocaleString("en-US")}{" "}
-                          contracts · {latestCot.date}
-                        </p>
-                      )}
-                      <dl className="space-y-3">
-                        {crypto.facts.map(([label, text]) => (
-                          <div key={label}>
-                            <dt className="text-sm font-medium">{label}</dt>
-                            <dd className="text-sm text-muted-foreground">{text}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                      <a
-                        className="text-sm text-primary underline"
-                        href={crypto.source}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {crypto.sourceLabel}
-                      </a>
-                    </>
-                  )}
-                  {stock && (
-                    <>
-                      <div aria-live="polite">
-                        {metrics.isPending && (
-                          <p className="text-sm text-muted-foreground">Loading filings…</p>
-                        )}
-                        {metrics.isError && (
-                          <p className="text-sm text-muted-foreground">
-                            Financials are temporarily unavailable. Open the filings directly below.
+                <TabsContent value="overall" className="m-0 -mx-4 -mt-4 sm:-mx-6 sm:-mt-6">
+                  <AssetOverall symbol={selected.symbol} scores={scores} stock={Boolean(stock)}>
+                    {crypto && (
+                      <>
+                        {latestCot && (
+                          <p className="rounded-lg border border-border p-3 text-sm">
+                            CFTC non-commercial net position ·{" "}
+                            {latestCot.net.toLocaleString("en-US")} contracts · {latestCot.date}
                           </p>
                         )}
-                        {metrics.data?.length === 0 && (
-                          <p className="text-sm text-muted-foreground">
-                            No comparable annual figures are available.
-                          </p>
-                        )}
-                        {Boolean(metrics.data?.length) && (
-                          <dl className="divide-y divide-border">
-                            {metrics.data?.map(({ label, value, periodEnd }) => (
-                              <div
-                                key={label}
-                                className="flex items-center justify-between gap-4 py-2 text-sm"
-                              >
-                                <dt>{label}</dt>
-                                <dd className="text-right">
-                                  <span className="font-mono">{currency.format(value)}</span>
-                                  <span className="block text-xs text-muted-foreground">
-                                    FY end {periodEnd}
-                                  </span>
-                                </dd>
-                              </div>
-                            ))}
-                          </dl>
-                        )}
-                      </div>
-                      <a
-                        className="text-sm text-primary underline"
-                        href={`https://www.sec.gov/edgar/browse/?CIK=${stock.cik}`}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        View SEC filings
-                      </a>
-                    </>
-                  )}
+                        <dl className="space-y-3">
+                          {crypto.facts.map(([label, text]) => (
+                            <div key={label}>
+                              <dt className="text-sm font-medium">{label}</dt>
+                              <dd className="text-sm text-muted-foreground">{text}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                        <a
+                          className="text-sm text-primary underline"
+                          href={crypto.source}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {crypto.sourceLabel}
+                        </a>
+                      </>
+                    )}
+                    {stock && (
+                      <>
+                        <div aria-live="polite">
+                          {metrics.isPending && (
+                            <p className="text-sm text-muted-foreground">Loading filings…</p>
+                          )}
+                          {metrics.isError && (
+                            <p className="text-sm text-muted-foreground">
+                              Financials are temporarily unavailable. Open the filings directly
+                              below.
+                            </p>
+                          )}
+                          {metrics.data?.length === 0 && (
+                            <p className="text-sm text-muted-foreground">
+                              No comparable annual figures are available.
+                            </p>
+                          )}
+                          {Boolean(metrics.data?.length) && (
+                            <dl className="divide-y divide-border">
+                              {metrics.data?.map(({ label, value, periodEnd }) => (
+                                <div
+                                  key={label}
+                                  className="flex items-center justify-between gap-4 py-2 text-sm"
+                                >
+                                  <dt>{label}</dt>
+                                  <dd className="text-right">
+                                    <span className="font-mono">{currency.format(value)}</span>
+                                    <span className="block text-xs text-muted-foreground">
+                                      FY end {periodEnd}
+                                    </span>
+                                  </dd>
+                                </div>
+                              ))}
+                            </dl>
+                          )}
+                        </div>
+                        <a
+                          className="text-sm text-primary underline"
+                          href={`https://www.sec.gov/edgar/browse/?CIK=${stock.cik}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          View SEC filings
+                        </a>
+                      </>
+                    )}
+                  </AssetOverall>
                 </TabsContent>
                 <TabsContent value="cot" className="m-0 space-y-4">
                   {cryptoPair ? (
