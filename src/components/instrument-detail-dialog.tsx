@@ -34,7 +34,7 @@ import type { InstrumentDetailReal } from "@/lib/market-types";
 import type { FundamentRow } from "@/lib/mock-data";
 import { scoreHistory } from "@/lib/score-history";
 import { CALENDAR_TIME_ZONE, eventDay, type CalendarEvent } from "@/lib/economic-calendar";
-import { instrumentBiasSummary, pairEventBrief, positioningChange } from "@/lib/instrument-bias-summary";
+import { explainBiasFactor, instrumentBiasSummary, pairEventBrief, positioningChange } from "@/lib/instrument-bias-summary";
 
 function ScoreHistoryChart({ pair, score }: { pair: string; score: number }) {
   const [period, setPeriod] = useState(365);
@@ -327,9 +327,24 @@ function InstrumentBiasSummary({ row, isReal, factors, detail }: {
         <p className="mt-1 text-muted-foreground">{summary.explanation}</p>
       </div>
       {(summary.support.length > 0 || summary.pressure.length > 0) && (
-        <div className="space-y-1 text-muted-foreground">
-          {summary.support.length > 0 && <p><span className="font-medium text-foreground">Supporting the pair:</span> {describe(summary.support)}.</p>}
-          {summary.pressure.length > 0 && <p><span className="font-medium text-foreground">Weighing on the pair:</span> {describe(summary.pressure)}.</p>}
+        <div className="space-y-3">
+          {[
+            { title: "Why the pair could fall", factors: summary.pressure, tone: "text-destructive" },
+            { title: "Why the pair could rise", factors: summary.support, tone: "text-success" },
+          ].map(({ title, factors, tone }) => {
+            const [lead, ...others] = factors;
+            if (!lead) return null;
+            return (
+              <div key={title} className="rounded-lg border border-border bg-card/60 p-3">
+                <h4 className={`mb-1 font-semibold ${tone}`}>{title}</h4>
+                <p className="text-muted-foreground">
+                  <span className="font-medium text-foreground">{lead.label}</span>{" "}
+                  ({lead.value}). {explainBiasFactor(row, lead)}
+                </p>
+                {others.length > 0 && <p className="mt-1 text-muted-foreground">Other factors: {describe(others)}.</p>}
+              </div>
+            );
+          })}
         </div>
       )}
       {marketContext.length > 0 && (

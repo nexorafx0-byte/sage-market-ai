@@ -71,3 +71,38 @@ export function pairEventBrief(
     .sort((a, b) => a.date.localeCompare(b.date));
   return { recent: recent.slice(0, 3), upcoming: upcoming.slice(0, 3) };
 }
+
+export function explainBiasFactor(row: Pick<FundamentRow, "pair" | "category">, factor: Factor) {
+  const forex = row.category === "Forex" && /^[A-Z]{6}$/.test(row.pair);
+  const base = row.pair.slice(0, 3);
+  const quote = row.pair.slice(3);
+  const favors = factor.score > 0 ? base : quote;
+  const direction = factor.score > 0 ? "upside" : "downside";
+  const name = `${factor.key} ${factor.label}`.toLowerCase();
+
+  if (/(?:rates|interest rate|real rate)/.test(name)) {
+    return forex
+      ? `The rate comparison currently favors ${favors} in the model. If the expected rate gap moves further in its favor, demand for ${favors} could strengthen and put ${direction} pressure on ${row.pair}.`
+      : `This rate reading contributes to the ${direction} case in the model. A change in yields or rate expectations can change how investors value the asset.`;
+  }
+  if (/\bcot\b|positioning/.test(name)) {
+    return `The positioning score contributes to the ${direction} case. This reflects reported futures positions and how the model interprets them. A shift in the next report could weaken that contribution.`;
+  }
+  if (/\btrend\b/.test(name)) {
+    return `The price reading versus its long-term average contributes to the ${direction} case. A move back toward or through that average could weaken the trend factor.`;
+  }
+  if (/season/.test(name)) {
+    return `The historical pattern for this month favors the ${direction} case. It can provide context alongside the current trend and upcoming releases.`;
+  }
+  if (/(?:inflation|\bcpi\b|\binfl\b)/.test(name)) {
+    return forex
+      ? `The inflation comparison currently favors ${favors} in the model. Surprises in inflation can shift expectations for either central bank and change the relative outlook.`
+      : `Inflation contributes to the ${direction} case at this reading. New inflation data could change rate expectations and the asset’s outlook.`;
+  }
+  if (/(?:gdp|hdp|growth|retail|employment|pmi)/.test(name)) {
+    return forex
+      ? `The activity reading contributes to the ${direction} case. A stronger-than-expected release for ${factor.score > 0 ? quote : base} could narrow the gap between the two economies in the model.`
+      : `This activity reading weighs into the ${direction} case. A materially different release could change the growth outlook and weaken this contribution.`;
+  }
+  return `This reading adds weight to the ${direction} case in the model. A change in the reading could reduce that contribution.`;
+}
