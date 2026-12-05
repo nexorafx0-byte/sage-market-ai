@@ -63,9 +63,6 @@ function json(status: number, error: string) {
 }
 
 export async function handleAi(request: Request): Promise<Response> {
-  const apiKey = process.env["LOVABLE_API_KEY"];
-  if (!apiKey) return json(500, "AI is not configured.");
-
   let body: z.infer<typeof BodySchema>;
   try {
     body = BodySchema.parse(await request.json());
@@ -73,23 +70,35 @@ export async function handleAi(request: Request): Promise<Response> {
     return json(400, "Invalid request.");
   }
 
+  if (body.mode === "chat") {
+    if (!body.messages.some((message) => message.role === "user" && message.content.trim())) {
+      return json(400, "Empty conversation.");
+    }
+    try {
+      const { answerMarketChat } = await import("./market-chat.server");
+      return new Response(await answerMarketChat(body.messages), {
+        headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+      });
+    } catch (error) {
+      console.error("Market chat failed", error);
+      return json(503, "Market data is temporarily unavailable.");
+    }
+  }
+
+  const apiKey = process.env["LOVABLE_API_KEY"];
+  if (!apiKey) return json(500, "AI is not configured.");
+  if (!body.event) return json(400, "Missing event.");
+
   const context = await buildContext();
   const system = `You are MARKETMIND AI, a professional macro & forex analyst. Use ONLY the live data below plus general macro knowledge. Be concise, use short markdown sections and bullet points, name concrete pairs and direction (bullish/bearish). Answer in the user's language. Not financial advice — add one short disclaimer line at the end.\n\n${context}`;
 
-  let messages: ModelMessage[];
-  if (body.mode === "event") {
-    if (!body.event) return json(400, "Missing event.");
-    const e = body.event;
-    messages = [
-      {
-        role: "user",
-        content: `Analyze this economic event: ${e.country} — ${e.title} (${e.impact} impact) at ${e.date}. Actual: ${e.actual || "n/a"}, Previous: ${e.previous || "n/a"}.\nExplain in max ~150 words: what it measures, how a stronger or weaker reading could affect ${e.country}. Treat missing readings and consensus as unknown, which pairs/assets are most affected and how, and how it fits the current fundamental scores.`,
-      },
-    ];
-  } else {
-    if (body.messages.length === 0) return json(400, "Empty conversation.");
-    messages = body.messages;
-  }
+  const e = body.event;
+  const messages: ModelMessage[] = [
+    {
+      role: "user",
+      content: `Analyze this economic event: ${e.country} — ${e.title} (${e.impact} impact) at ${e.date}. Actual: ${e.actual || "n/a"}. Previous: ${e.previous || "n/a"}. Explain what it measures and how a stronger or weaker reading could affect relevant markets. Treat missing readings and consensus as unknown.`,
+    },
+  ];
 
   const runIdFetch = createLovableAiGatewayRunIdFetch(getLovableAiGatewayRunId(request));
   const provider = createOpenAI({

@@ -11,10 +11,14 @@ export const Route = createFileRoute("/ai-chat")({
       { title: "AI market chat — MARKETMIND" },
       {
         name: "description",
-        content: "Ask anything about forex, commodities and indices — answered from live fundamentals, COT and Forex Factory news.",
+        content:
+          "Ask about fundamentals, COT, trends and the official economic calendar without AI credits.",
       },
       { property: "og:title", content: "AI market chat — MARKETMIND" },
-      { property: "og:description", content: "Chat with AI over live macro, COT and news data." },
+      {
+        property: "og:description",
+        content: "Get answers from MARKETMIND data without AI credits.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -26,9 +30,9 @@ type Msg = { role: "user" | "assistant"; content: string };
 
 const SUGGESTIONS = [
   "What is the outlook for EURUSD this week?",
-  "Which pairs have the strongest fundamental divergence?",
+  "Compare EURUSD and GBPUSD.",
   "Which high-impact news this week can move gold?",
-  "Summarize the USD fundamental picture.",
+  "Show COT and seasonality for EURUSD.",
 ];
 
 function AiChatPage() {
@@ -51,7 +55,7 @@ function AiChatPage() {
     abortRef.current = ac;
     try {
       await streamAi(
-        { mode: "chat", messages: next },
+        { mode: "chat", messages: next.slice(-39) },
         (full) => {
           setMessages([...next, { role: "assistant", content: full }]);
           endRef.current?.scrollIntoView({ block: "end" });
@@ -59,7 +63,9 @@ function AiChatPage() {
         ac.signal,
       );
     } catch (e) {
-      if (!ac.signal.aborted) {
+      if (ac.signal.aborted) {
+        setMessages(next);
+      } else {
         setError(e instanceof Error ? e.message : "AI request failed.");
         setMessages(next);
         setInput(q);
@@ -71,7 +77,10 @@ function AiChatPage() {
 
   return (
     <>
-      <PageHeader title="AI market chat" subtitle="Answers from live fundamentals, COT and Forex Factory news" />
+      <PageHeader
+        title="AI market chat"
+        subtitle="Fundamentals, COT, trends and the economic calendar · no AI credits required"
+      />
       <div className="mx-auto flex h-[calc(100vh-8rem)] max-w-4xl flex-col p-6">
         <div className="flex-1 space-y-5 overflow-y-auto pr-1">
           {messages.length === 0 && (
@@ -96,8 +105,15 @@ function AiChatPage() {
                 </div>
               </div>
             ) : (
-              <div key={i} className="prose prose-sm prose-invert max-w-none text-sm leading-relaxed text-foreground [&_li]:my-0.5 [&_ul]:list-disc [&_ul]:pl-5 [&_h3]:mt-3 [&_h3]:font-semibold [&_strong]:text-primary">
-                {m.content ? <ReactMarkdown>{m.content}</ReactMarkdown> : <span className="animate-pulse text-muted-foreground">Analyzing live data…</span>}
+              <div
+                key={i}
+                className="prose prose-sm prose-invert max-w-none text-sm leading-relaxed text-foreground [&_li]:my-0.5 [&_ul]:list-disc [&_ul]:pl-5 [&_h3]:mt-3 [&_h3]:font-semibold [&_strong]:text-primary"
+              >
+                {m.content ? (
+                  <ReactMarkdown>{m.content}</ReactMarkdown>
+                ) : (
+                  <span className="animate-pulse text-muted-foreground">Checking market data…</span>
+                )}
               </div>
             ),
           )}
@@ -121,15 +137,25 @@ function AiChatPage() {
               }
             }}
             rows={1}
-            placeholder="Ask about any pair, commodity, index or news…"
+            placeholder="Ask about a pair, COT or upcoming releases…"
+            aria-label="Market question"
+            maxLength={8000}
             className="flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none"
           />
           {busy ? (
-            <button type="button" onClick={() => abortRef.current?.abort()} className="rounded-lg border border-border px-4 text-sm">
+            <button
+              type="button"
+              onClick={() => abortRef.current?.abort()}
+              className="rounded-lg border border-border px-4 text-sm"
+            >
               Stop
             </button>
           ) : (
-            <button type="submit" disabled={!input.trim()} className="rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50">
+            <button
+              type="submit"
+              disabled={!input.trim()}
+              className="rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50"
+            >
               Send
             </button>
           )}
