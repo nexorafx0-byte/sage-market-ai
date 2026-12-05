@@ -16,9 +16,8 @@ import {
 import { CotOverview } from "@/components/cot-overview";
 import { InstrumentBankReports, InstrumentCalendar } from "@/components/instrument-extra-tabs";
 import { SeasonalityPanel } from "@/components/seasonality-panel";
-import { ArrowLeft, Activity, Sparkles, Square } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { streamAi } from "@/lib/ai-stream";
+import { ArrowLeft, Activity } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ScoreBar } from "@/components/page-shell";
 import {
@@ -34,6 +33,7 @@ import type { CotGroup } from "@/lib/instrument-detail";
 import type { InstrumentDetailReal } from "@/lib/market-types";
 import type { FundamentRow } from "@/lib/mock-data";
 import { scoreHistory } from "@/lib/score-history";
+import { instrumentBiasSummary } from "@/lib/instrument-bias-summary";
 
 function ScoreHistoryChart({ pair, score }: { pair: string; score: number }) {
   const [period, setPeriod] = useState(365);
@@ -270,43 +270,53 @@ function InstrumentFactors({ factors }: { factors: NonNullable<FundamentRow["fac
   );
 }
 
-function InstrumentAiSummary({ row, isReal }: { row: FundamentRow; isReal: boolean }) {
-  const [text, setText] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const controller = useRef<AbortController | null>(null);
-  useEffect(() => () => controller.current?.abort(), []);
-  const generate = async () => {
-    if (busy) return;
-    const abort = new AbortController();
-    controller.current = abort;
-    setBusy(true);
-    setError("");
-    setText("");
-    try {
-      await streamAi({ mode: "chat", messages: [{ role: "user", content: `Write an English fundamental summary for ${row.pair} in 180 words or fewer, plain text with short paragraphs and bullet points (no markdown headings). Explain the meaning of the score, the strongest supportive and opposing factors, and risks that could reverse the outlook. Explain economic mechanisms using general macro knowledge, without claiming certainty. The displayed snapshot is ${isReal ? "published-source data" : "SAMPLE DATA, not a live market assessment"}: ${JSON.stringify(row)}. Base numerical claims only on this snapshot; distinguish general knowledge from observations. Do not invent current price, news, probabilities, missing factors or historical scores. If sample data, clearly call it an illustrative explanation. Scores are −10 to +10 ratings, not percentages. Include a short not-financial-advice disclaimer.` }] }, setText, abort.signal);
-    } catch (e) {
-      if (!abort.signal.aborted) setError(e instanceof Error ? e.message : "AI summary is unavailable.");
-    } finally {
-      setBusy(false);
-    }
-  };
+function InstrumentBiasSummary({
+  row, isReal, factors,
+}: {
+  row: FundamentRow;
+  isReal: boolean;
+  factors: NonNullable<FundamentRow["factors"]>;
+}) {
+  const summary = instrumentBiasSummary(row, factors);
+  const tone = summary.bias === "Long bias" ? "text-success" : summary.bias === "Short bias" ? "text-destructive" : "text-muted-foreground";
+
   return (
-    <section className="min-w-0 border-t border-border p-4 sm:p-5 lg:border-t-0 lg:border-l" aria-label="AI summary">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h3 className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="h-4 w-4 text-primary" />AI summary <span className="font-mono text-muted-foreground">{row.pair}</span></h3>
-        {busy ? <Button variant="ghost" size="sm" onClick={() => controller.current?.abort()}><Square />Stop</Button> : <Button variant="outline" size="sm" onClick={generate}><Sparkles />{text ? "Refresh summary" : "Generate summary"}</Button>}
+    <section className="border-b border-border p-4 sm:p-6" aria-label="Bias summary">
+      <div className="flex flex-wrap items-baseline gap-2">
+        <h3 className="text-sm font-semibold">Bias summary</h3>
+        <span className={`text-sm font-semibold ${tone}`}>{summary.bias}</span>
+        {!isReal && <span className="text-xs text-warning">Sample data</span>}
       </div>
-      {text ? <div className="whitespace-pre-wrap text-xs leading-6">{text}</div> : (
-        <div className="space-y-3 text-xs leading-6 text-muted-foreground">
-          <p>{row.pair} has a fundamental rating of {Math.round(row.score)} out of 10. {row.score > 0 ? "Positive readings indicate that the scored factors lean toward support for the instrument." : row.score < 0 ? "Negative readings indicate that the scored factors lean toward downward pressure on the instrument." : "The scored factors are balanced, with no clear directional edge."}</p>
-          <p>Interest-rate expectations influence capital flows; growth and inflation shape central-bank policy. COT describes futures positioning, not a guaranteed price direction. Conflicting factors can weaken the overall signal.</p>
-          <p>This score is not a probability or a trade recommendation. {isReal ? "" : "Displayed values are sample data, so this is only an illustrative interpretation."}</p>
-        </div>
-      )}
-      {busy && <p className="mt-3 animate-pulse text-xs text-primary" role="status">AI is analyzing the displayed factors…</p>}
-      {error && <p className="mt-3 text-xs text-destructive" role="alert">{error}</p>}
-      <p className="mt-4 text-[10px] text-muted-foreground">{text ? "AI-generated explanation · verify against original sources." : "General score interpretation · AI generation uses credits."}</p>
+      <p className="mt-2 text-sm text-muted-foreground">{summary.explanation}</p>
+      <div className="mt-4 grid gap-3 md:grid-cols-2">
+        {[
+          { heading: "Factors supporting upside", items: summary.support, color: "text-success" },
+          { heading: "Factors supporting downside", items: summary.pressure, color: "text-destructive" },
+        ].map(({ heading, items, color }) => (
+          <div key={heading} className="min-w-0 rounded-lg border border-border bg-card p-3">
+            <h4 className={`text-xs font-semibold ${color}`}>{heading}</h4>
+            {items.length ? (
+              <ul className="mt-2 space-y-2">
+                {items.map((factor) => (
+                  <li key={factor.key} className="flex items-start justify-between gap-3 text-xs">
+                    <div className="min-w-0 break-words">
+                      <span className="font-medium">{factor.label}</span>
+                      <p className="text-muted-foreground">{factor.value} · {factor.source}</p>
+                    </div>
+                    <span className={`shrink-0 font-mono ${color}`}>
+                      {factor.score > 0 ? "+" : ""}{Number(factor.score.toFixed(1))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="mt-2 text-xs text-muted-foreground">No available factors point in this direction.</p>}
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-[11px] text-muted-foreground">
+        {summary.unavailable > 0 && `${summary.unavailable} unavailable factor readings omitted. `}
+        {isReal ? "Based on the displayed factor scores." : "Illustrative interpretation of the sample factor scores."}
+      </p>
     </section>
   );
 }
@@ -323,6 +333,7 @@ export function InstrumentDetailDialog({
   if (!row) return null;
   const sources = detail?.macro?.length ? detail.macro : macroSources(row);
   const isReal = !!detail?.macro?.length;
+  const factors = row.factors?.length ? row.factors : sources.map((source) => ({ ...source, key: source.label }));
 
   return (
     <Dialog open={!!row} onOpenChange={onOpenChange}>
@@ -356,6 +367,7 @@ export function InstrumentDetailDialog({
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <TabsContent value="overall" className="m-0">
+            <InstrumentBiasSummary row={row} isReal={isReal} factors={factors} />
             <div className="grid border-b border-border lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
               <ScoreHistoryChart pair={row.pair} score={row.score} />
               <section className="border-t border-border p-4 sm:p-6 lg:border-t-0 lg:border-l">
@@ -373,13 +385,12 @@ export function InstrumentDetailDialog({
                 <p className="mt-5 text-[11px] leading-5 text-muted-foreground">{isReal ? "Current factors from published market sources." : "Sample macro values — live data unavailable."} Historical score curve is illustrative, not recorded daily fundamentals.</p>
               </section>
             </div>
-            <div className="grid border-b border-border lg:grid-cols-[minmax(320px,440px)_minmax(0,1fr)]">
+            <div className="border-b border-border">
             <section className="min-w-0 p-4 sm:p-5">
             <h3 className="mb-4 text-sm font-semibold">Score overview <span className="font-mono text-muted-foreground">{row.pair}</span></h3>
 
-          <InstrumentFactors factors={row.factors?.length ? row.factors : sources.map((source) => ({ ...source, key: source.label }))} />
+          <InstrumentFactors factors={factors} />
             </section>
-            <InstrumentAiSummary key={row.pair} row={row} isReal={isReal} />
             </div>
 
           </TabsContent>
