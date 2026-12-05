@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { PageHeader, Panel } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 export const Route = createFileRoute("/checklist")({
   head: () => ({ meta: [{ title: "Trade Checklist — MARKETMIND" }] }),
@@ -15,11 +16,37 @@ type Rule = { id: string; label: string; required: boolean };
 const storageKey = "mm-trade-checklist-v1";
 const examples = ["Entry signal confirmed", "Risk within my limit", "Stop loss and target set"];
 
+const planKey = "mm-trade-strategy-plan-v1";
+const planFields = [
+  { key: "name", label: "Strategy name", placeholder: "e.g. H4 supply and demand" },
+  { key: "entry", label: "Entry rules", placeholder: "What needs to happen before you enter?" },
+  {
+    key: "exit",
+    label: "Exit rules",
+    placeholder: "Where do you place your stop and take profit?",
+  },
+  {
+    key: "notes",
+    label: "Other rules",
+    placeholder: "Markets, timeframes, sessions or when to skip a trade",
+  },
+] as const;
+const emptyPlan = { name: "", entry: "", exit: "", notes: "", riskLimit: "" };
+const percent = (text: string) => {
+  const value = Number(text.trim().replace(",", "."));
+  return /^\d+(?:[.,]\d+)?$/.test(text.trim()) && value > 0 && value <= 100 ? value : null;
+};
+
 function TradeChecklist() {
   const [rules, setRules] = useState<Rule[]>([]);
   const [checked, setChecked] = useState<string[]>([]);
   const [label, setLabel] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
+  const [plan, setPlan] = useState(emptyPlan);
+  const [savedPlan, setSavedPlan] = useState(emptyPlan);
+  const [planReady, setPlanReady] = useState(false);
+  const [planMessage, setPlanMessage] = useState("");
+  const [tradeRisk, setTradeRisk] = useState("");
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
 
@@ -43,6 +70,37 @@ function TradeChecklist() {
       setError("The saved checklist could not be opened.");
     }
   }, []);
+
+  useEffect(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(planKey) ?? "null");
+      if (raw !== null) {
+        const keys = Object.keys(emptyPlan) as (keyof typeof emptyPlan)[];
+        if (!keys.every((key) => typeof raw[key] === "string")) throw new Error("Invalid strategy");
+        setPlan(raw);
+        setSavedPlan(raw);
+      }
+      setPlanReady(true);
+    } catch {
+      setPlanMessage("The saved strategy could not be opened.");
+    }
+  }, []);
+
+  function savePlan(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!planReady) return;
+    if (plan.riskLimit.trim() && percent(plan.riskLimit) === null) {
+      setPlanMessage("Enter a risk limit greater than 0% and up to 100%, or leave it blank.");
+      return;
+    }
+    try {
+      localStorage.setItem(planKey, JSON.stringify(plan));
+      setSavedPlan(plan);
+      setPlanMessage("Strategy saved.");
+    } catch {
+      setPlanMessage("The strategy could not be saved in this browser.");
+    }
+  }
 
   function save(next: Rule[]) {
     try {
@@ -71,12 +129,20 @@ function TradeChecklist() {
 
   const required = rules.filter((rule) => rule.required);
   const completed = required.filter((rule) => checked.includes(rule.id)).length;
-  const passed = required.length > 0 && completed === required.length;
-  const decision = !required.length
-    ? "Set a required rule"
-    : passed
-      ? "Setup meets your rules"
-      : "Wait — rules missing";
+  const riskLimit = percent(savedPlan.riskLimit);
+  const plannedRisk = percent(tradeRisk);
+  const riskMet = riskLimit === null || (plannedRisk !== null && plannedRisk <= riskLimit);
+  const passed =
+    (required.length > 0 || riskLimit !== null) && completed === required.length && riskMet;
+  const decision = passed
+    ? "Setup meets your rules"
+    : riskLimit !== null && plannedRisk !== null && plannedRisk > riskLimit
+      ? "Wait — risk exceeds your limit"
+      : completed !== required.length
+        ? "Wait — rules missing"
+        : riskLimit !== null
+          ? "Wait — enter planned risk"
+          : "Set a required rule or risk limit";
 
   return (
     <>
@@ -111,6 +177,23 @@ function TradeChecklist() {
                 </>
               )}
             </div>
+            {riskLimit !== null && (
+              <div className="space-y-2 rounded-lg border border-border p-3">
+                <label htmlFor="trade-risk" className="text-sm font-medium">
+                  Planned risk on this trade (%)
+                </label>
+                <Input
+                  id="trade-risk"
+                  inputMode="decimal"
+                  value={tradeRisk}
+                  onChange={(event) => setTradeRisk(event.target.value)}
+                  placeholder="e.g. 0.5"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Your maximum risk per trade is {riskLimit}% of account equity.
+                </p>
+              </div>
+            )}
             {rules.length > 0 ? (
               <ul className="space-y-2">
                 {rules.map((rule) => (
@@ -143,15 +226,65 @@ function TradeChecklist() {
             <Button
               type="button"
               variant="outline"
-              disabled={!checked.length}
-              onClick={() => setChecked([])}
+              disabled={!checked.length && !tradeRisk}
+              onClick={() => {
+                setChecked([]);
+                setTradeRisk("");
+              }}
             >
               <RotateCcw /> Reset for next trade
             </Button>
           </div>
         </Panel>
 
-        <Panel title="Strategy rules">
+        <Panel title="My strategy" className="lg:col-span-2 lg:row-start-2">
+          <form onSubmit={savePlan} className="space-y-4">
+            <fieldset disabled={!planReady} className="grid gap-4 sm:grid-cols-2">
+              {planFields.map(({ key, label, placeholder }) => (
+                <label key={key} className="block space-y-1 text-sm font-medium">
+                  <span>{label}</span>
+                  {key === "name" ? (
+                    <Input
+                      value={plan[key]}
+                      maxLength={100}
+                      placeholder={placeholder}
+                      onChange={(event) => setPlan({ ...plan, [key]: event.target.value })}
+                    />
+                  ) : (
+                    <Textarea
+                      value={plan[key]}
+                      maxLength={2000}
+                      placeholder={placeholder}
+                      onChange={(event) => setPlan({ ...plan, [key]: event.target.value })}
+                    />
+                  )}
+                </label>
+              ))}
+              <label className="block space-y-1 text-sm font-medium">
+                <span>Maximum risk per trade (%)</span>
+                <Input
+                  value={plan.riskLimit}
+                  maxLength={12}
+                  inputMode="decimal"
+                  placeholder="e.g. 0.5"
+                  onChange={(event) => setPlan({ ...plan, riskLimit: event.target.value })}
+                />
+                <span className="block text-xs font-normal text-muted-foreground">
+                  Percentage of account equity. Leave blank to skip the risk check.
+                </span>
+              </label>
+            </fieldset>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button type="submit" disabled={!planReady}>
+                Save strategy
+              </Button>
+              <p className="text-sm text-muted-foreground" role="status">
+                {planMessage}
+              </p>
+            </div>
+          </form>
+        </Panel>
+        <Panel title="Strategy rules" className="lg:col-start-2 lg:row-start-1">
           <div className="space-y-4">
             <form onSubmit={submit} className="space-y-2">
               <label htmlFor="rule-name" className="text-sm font-medium">
