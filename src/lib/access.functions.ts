@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const accessStatus = z.object({
-  kind: z.enum(["owner", "lifetime", "paid", "trial", "expired", "eligible"]),
+  kind: z.enum(["owner", "paid", "trial", "expired", "eligible"]),
   trialEndsAt: z.string().nullable(),
   paidUntil: z.string().nullable(),
   hasBilling: z.boolean(),
@@ -27,12 +27,12 @@ export const startTrial = createServerFn({ method: "POST" })
 
 export const createCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => z.enum(["monthly", "yearly", "lifetime"]).parse(data))
+  .inputValidator((data: unknown) => z.enum(["monthly", "yearly"]).parse(data))
   .handler(async ({ context, data }) => {
     const status = await context.supabase.rpc("marketmind_access_status");
     if (status.error) throw new Error("Unable to verify MARKETMIND access.");
-    if (["owner", "lifetime"].includes(accessStatus.parse(status.data).kind)) {
-      throw new Error("Your account already has permanent access.");
+    if (accessStatus.parse(status.data).kind === "owner") {
+      throw new Error("The owner account already has access.");
     }
     const { purchasePlan } = await import("./billing.server");
     return purchasePlan(context.userId, data);

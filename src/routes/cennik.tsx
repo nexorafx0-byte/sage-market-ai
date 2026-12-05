@@ -36,7 +36,7 @@ export const Route = createFileRoute("/cennik")({
 });
 
 type Plan = {
-  key: "trial" | "monthly" | "yearly" | "lifetime";
+  key: "trial" | "monthly" | "yearly";
   name: string;
   price: string;
   period: string;
@@ -85,14 +85,6 @@ const plans: Plan[] = [
     save: "Save 49 €",
     features: ["Everything in Monthly", "Real-time AI alerts", "Priority support"],
   },
-  {
-    key: "lifetime",
-    name: "Lifetime",
-    price: "1,997 €",
-    period: "one-time payment",
-    desc: "Lifetime access to MARKETMIND",
-    features: ["Everything in Yearly", "Lifetime access", "One-time payment"],
-  },
 ];
 
 function PricingPage() {
@@ -101,10 +93,7 @@ function PricingPage() {
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
   const active =
-    status.data?.kind === "owner" ||
-    status.data?.kind === "lifetime" ||
-    status.data?.kind === "trial" ||
-    status.data?.kind === "paid";
+    status.data?.kind === "owner" || status.data?.kind === "trial" || status.data?.kind === "paid";
   const trialAvailable = status.data?.kind === "eligible";
   const billingEnd =
     status.data?.kind === "paid" ? status.data.paidUntil : status.data?.trialEndsAt;
@@ -137,11 +126,10 @@ function PricingPage() {
         subtitle="One free month. Choose a subscription when you want to continue."
       />
       <div className="flex flex-wrap items-center justify-center gap-3 px-6 pb-3 text-sm">
-        {payment && status.data?.kind !== "paid" && status.data?.kind !== "lifetime" && (
+        {payment && status.data?.kind !== "paid" && (
           <span role="status">Waiting for Stripe to confirm your payment.</span>
         )}
-        {status.data?.kind === "lifetime" && <span>Lifetime access active</span>}
-        {billingEnd && status.data?.kind !== "lifetime" && (
+        {billingEnd && (
           <span>
             {status.data?.kind === "paid"
               ? "Paid access until"
@@ -187,7 +175,7 @@ function PricingPage() {
         </a>
         .
       </p>
-      <div className="stagger-children grid gap-5 p-6 md:grid-cols-2 2xl:grid-cols-4">
+      <div className="stagger-children grid gap-5 p-6 lg:grid-cols-3">
         {plans.map((p) => (
           <div
             key={p.name}
@@ -228,7 +216,7 @@ function PricingPage() {
                 session === undefined ||
                 Boolean(session && (status.isPending || status.isError)) ||
                 Boolean(session && p.key === "trial" && !trialAvailable) ||
-                ["owner", "lifetime"].includes(status.data?.kind ?? "")
+                status.data?.kind === "owner"
               }
               onClick={() => void choose(p.key)}
             >

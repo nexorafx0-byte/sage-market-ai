@@ -138,7 +138,6 @@ export type Database = {
           paid_until: string | null
           billing_checked_at: string | null
           checkout_lease_until: string | null
-          lifetime_payment_intent: string | null
         }
         Insert: {
           user_id: string
@@ -147,7 +146,6 @@ export type Database = {
           paid_until?: string | null
           billing_checked_at?: string | null
           checkout_lease_until?: string | null
-          lifetime_payment_intent?: string | null
         }
         Update: {
           trial_ends_at?: string | null
@@ -155,7 +153,6 @@ export type Database = {
           paid_until?: string | null
           billing_checked_at?: string | null
           checkout_lease_until?: string | null
-          lifetime_payment_intent?: string | null
         }
         Relationships: []
       }

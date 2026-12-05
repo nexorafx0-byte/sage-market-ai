@@ -34,7 +34,6 @@ const plans = [
   { name: "Free", price: "0", period: "first month", items: ["AI macro analysis", "Currency Strength", "Fundamental Score", "News calendar"] },
   { name: "Monthly", price: "79", period: "month", highlight: true, items: ["Everything in Free", "COT & seasonality", "Journal & trading plan", "Risk manager", "Daily & Weekly Bias"] },
   { name: "Yearly", price: "899", period: "year · save 49 €", items: ["Everything in Monthly", "Real-time AI alerts", "Priority support"] },
-  { name: "Lifetime", price: "1,997", period: "one-time payment", items: ["Everything in Yearly", "Lifetime access"] },
 ];
 
 function Landing() {
@@ -118,7 +117,7 @@ function Landing() {
             Compare plans. Listed features do not imply automatic trading or guaranteed outcomes.
           </p>
           <p className="px-6 text-center text-xs text-muted-foreground">Chart reference rates are available free of charge from the <a href={ECB_RATES_URL} target="_blank" rel="noreferrer" className="underline">European Central Bank</a>.</p>
-          <div className="stagger-children mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <div className="stagger-children mt-10 grid gap-4 md:grid-cols-3">
             {plans.map((p) => (
               <div
                 key={p.name}
