@@ -15,6 +15,7 @@ import { Route as AnalyzaRouteImport } from './routes/analyza'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BacktestingRouteImport } from './routes/backtesting'
 import { Route as CennikRouteImport } from './routes/cennik'
+import { Route as ChecklistRouteImport } from './routes/checklist'
 import { Route as GrafyRouteImport } from './routes/grafy'
 import { Route as JournalRouteImport } from './routes/journal'
 import { Route as NewsRouteImport } from './routes/news'
@@ -51,6 +52,11 @@ const BacktestingRoute = BacktestingRouteImport.update({
 const CennikRoute = CennikRouteImport.update({
   id: '/cennik',
   path: '/cennik',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChecklistRoute = ChecklistRouteImport.update({
+  id: '/checklist',
+  path: '/checklist',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GrafyRoute = GrafyRouteImport.update({
@@ -96,6 +102,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/backtesting': typeof BacktestingRoute
   '/cennik': typeof CennikRoute
+  '/checklist': typeof ChecklistRoute
   '/grafy': typeof GrafyRoute
   '/journal': typeof JournalRoute
   '/news': typeof NewsRoute
@@ -111,6 +118,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/backtesting': typeof BacktestingRoute
   '/cennik': typeof CennikRoute
+  '/checklist': typeof ChecklistRoute
   '/grafy': typeof GrafyRoute
   '/journal': typeof JournalRoute
   '/news': typeof NewsRoute
@@ -127,6 +135,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/backtesting': typeof BacktestingRoute
   '/cennik': typeof CennikRoute
+  '/checklist': typeof ChecklistRoute
   '/grafy': typeof GrafyRoute
   '/journal': typeof JournalRoute
   '/news': typeof NewsRoute
@@ -144,6 +153,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/backtesting'
     | '/cennik'
+    | '/checklist'
     | '/grafy'
     | '/journal'
     | '/news'
@@ -159,6 +169,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/backtesting'
     | '/cennik'
+    | '/checklist'
     | '/grafy'
     | '/journal'
     | '/news'
@@ -174,6 +185,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/backtesting'
     | '/cennik'
+    | '/checklist'
     | '/grafy'
     | '/journal'
     | '/news'
@@ -190,6 +202,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   BacktestingRoute: typeof BacktestingRoute
   CennikRoute: typeof CennikRoute
+  ChecklistRoute: typeof ChecklistRoute
   GrafyRoute: typeof GrafyRoute
   JournalRoute: typeof JournalRoute
   NewsRoute: typeof NewsRoute
@@ -241,6 +254,13 @@ declare module '@tanstack/react-router' {
       path: '/cennik'
       fullPath: '/cennik'
       preLoaderRoute: typeof CennikRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/checklist': {
+      id: '/checklist'
+      path: '/checklist'
+      fullPath: '/checklist'
+      preLoaderRoute: typeof ChecklistRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/grafy': {
@@ -302,6 +322,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   BacktestingRoute: BacktestingRoute,
   CennikRoute: CennikRoute,
+  ChecklistRoute: ChecklistRoute,
   GrafyRoute: GrafyRoute,
   JournalRoute: JournalRoute,
   NewsRoute: NewsRoute,

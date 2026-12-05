@@ -2,6 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Brain,
   BookOpen,
+  ListChecks,
   ShieldCheck,
   Tags,
   FlaskConical,
@@ -32,6 +33,7 @@ const analysisItems = [
 ];
 
 const tradingItems = [
+  { title: "Trade Checklist", url: "/checklist", icon: ListChecks },
   { title: "Journal", url: "/journal", icon: BookOpen },
   { title: "Backtesting Lab", url: "/backtesting", icon: FlaskConical },
   { title: "Risk manager", url: "/risk", icon: ShieldCheck },
