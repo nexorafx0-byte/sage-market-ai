@@ -14,7 +14,7 @@ import {
 } from "recharts";
 
 import { CotOverview } from "@/components/cot-overview";
-import { InstrumentBankReports, InstrumentCalendar } from "@/components/instrument-extra-tabs";
+import { InstrumentBankReports, InstrumentCalendar, pairCurrencies, useInstrumentCalendarFeed } from "@/components/instrument-extra-tabs";
 import { SeasonalityPanel } from "@/components/seasonality-panel";
 import { ArrowLeft, Activity } from "lucide-react";
 import { useState } from "react";
@@ -28,12 +28,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { COT_GROUPS, cotHistory, macroSources } from "@/lib/instrument-detail";
+import { COT_GROUPS, cotCurrencyPanels, cotHistory, macroSources } from "@/lib/instrument-detail";
 import type { CotGroup } from "@/lib/instrument-detail";
 import type { InstrumentDetailReal } from "@/lib/market-types";
 import type { FundamentRow } from "@/lib/mock-data";
 import { scoreHistory } from "@/lib/score-history";
-import { instrumentBiasSummary } from "@/lib/instrument-bias-summary";
+import { CALENDAR_TIME_ZONE, eventDay, type CalendarEvent } from "@/lib/economic-calendar";
+import { instrumentBiasSummary, pairEventBrief, positioningChange } from "@/lib/instrument-bias-summary";
 
 function ScoreHistoryChart({ pair, score }: { pair: string; score: number }) {
   const [period, setPeriod] = useState(365);
@@ -270,53 +271,97 @@ function InstrumentFactors({ factors }: { factors: NonNullable<FundamentRow["fac
   );
 }
 
-function InstrumentBiasSummary({
-  row, isReal, factors,
-}: {
+const briefingDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const briefingTime = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit", minute: "2-digit", timeZone: CALENDAR_TIME_ZONE,
+});
+
+function CalendarBrief({ events, empty, past = false }: { events: CalendarEvent[]; empty: string; past?: boolean }) {
+  if (!events.length) return <p className="text-muted-foreground">{empty}</p>;
+  return (
+    <ul className="space-y-1.5">
+      {events.map((event) => (
+        <li key={event.id}>
+          <span className="text-muted-foreground">
+            {briefingDate.format(new Date(`${eventDay(event)}T12:00:00Z`))}
+            {event.timeConfirmed && ` · ${briefingTime.format(new Date(event.date))}`} · {event.country}
+          </span>{" "}
+          <a href={event.releaseUrl ?? event.sourceUrl} target="_blank" rel="noreferrer" className="font-medium hover:underline">{event.title}</a>
+          {event.actual ? (
+            <span className="text-muted-foreground">{` · Reported ${event.actual}${event.previous ? `, previous ${event.previous}` : ""}`}</span>
+          ) : past && <span className="text-muted-foreground"> · Result unavailable</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function InstrumentBiasSummary({ row, isReal, factors, detail }: {
   row: FundamentRow;
   isReal: boolean;
   factors: NonNullable<FundamentRow["factors"]>;
+  detail?: InstrumentDetailReal | null;
 }) {
   const summary = instrumentBiasSummary(row, factors);
   const tone = summary.bias === "Long bias" ? "text-success" : summary.bias === "Short bias" ? "text-destructive" : "text-muted-foreground";
+  const currencies = pairCurrencies(row.pair);
+  const { data: calendar, isPending, isError } = useInstrumentCalendarFeed();
+  const events = calendar ? pairEventBrief(calendar.calendar, currencies, calendar.updatedAt) : null;
+  const sources = calendar?.calendarSources.filter(({ currency }) => currencies.includes(currency)) ?? [];
+  const sourcesUnavailable = isError || (sources.length > 0 && sources.every(({ available }) => !available));
+  const positioning = detail ? cotCurrencyPanels(row, detail).flatMap(({ currency, cot }) => {
+    const latest = positioningChange(cot.noncommercial);
+    return latest ? [{ currency, ...latest }] : [];
+  }) : [];
+  const marketContext = factors.filter((factor) => ["trend", "season"].includes(factor.key) && !/^n\/a/i.test(factor.value));
+  const describe = (items: typeof summary.support) => items.map((item) => `${item.label} (${item.value})`).join(", ");
 
   return (
-    <section className="border-b border-border p-4 sm:p-6" aria-label="Bias summary">
-      <div className="flex flex-wrap items-baseline gap-2">
-        <h3 className="text-sm font-semibold">Bias summary</h3>
-        <span className={`text-sm font-semibold ${tone}`}>{summary.bias}</span>
-        {!isReal && <span className="text-xs text-warning">Sample data</span>}
+    <section className="min-w-0 space-y-4 border-t border-border p-4 text-xs leading-5 sm:p-5 lg:border-l lg:border-t-0" aria-label="Market briefing">
+      <div>
+        <div className="flex flex-wrap items-baseline gap-2">
+          <h3 className="text-sm font-semibold">Market briefing</h3>
+          <span className={`font-semibold ${tone}`}>{summary.bias}</span>
+          {!isReal && <span className="text-warning">Sample fundamentals</span>}
+        </div>
+        <p className="mt-1 text-muted-foreground">{summary.explanation}</p>
       </div>
-      <p className="mt-2 text-sm text-muted-foreground">{summary.explanation}</p>
-      <div className="mt-4 grid gap-3 md:grid-cols-2">
-        {[
-          { heading: "Factors supporting upside", items: summary.support, color: "text-success" },
-          { heading: "Factors supporting downside", items: summary.pressure, color: "text-destructive" },
-        ].map(({ heading, items, color }) => (
-          <div key={heading} className="min-w-0 rounded-lg border border-border bg-card p-3">
-            <h4 className={`text-xs font-semibold ${color}`}>{heading}</h4>
-            {items.length ? (
-              <ul className="mt-2 space-y-2">
-                {items.map((factor) => (
-                  <li key={factor.key} className="flex items-start justify-between gap-3 text-xs">
-                    <div className="min-w-0 break-words">
-                      <span className="font-medium">{factor.label}</span>
-                      <p className="text-muted-foreground">{factor.value} · {factor.source}</p>
-                    </div>
-                    <span className={`shrink-0 font-mono ${color}`}>
-                      {factor.score > 0 ? "+" : ""}{Number(factor.score.toFixed(1))}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="mt-2 text-xs text-muted-foreground">No available factors point in this direction.</p>}
-          </div>
-        ))}
+      {(summary.support.length > 0 || summary.pressure.length > 0) && (
+        <div className="space-y-1 text-muted-foreground">
+          {summary.support.length > 0 && <p><span className="font-medium text-foreground">Supporting the pair:</span> {describe(summary.support)}.</p>}
+          {summary.pressure.length > 0 && <p><span className="font-medium text-foreground">Weighing on the pair:</span> {describe(summary.pressure)}.</p>}
+        </div>
+      )}
+      {marketContext.length > 0 && (
+        <div>
+          <h4 className="mb-1 font-semibold">Trend and seasonality</h4>
+          <p className="text-muted-foreground">{describe(marketContext)}. Seasonality describes historical averages.</p>
+        </div>
+      )}
+      <div>
+        <h4 className="mb-1 font-semibold">Latest CFTC positioning</h4>
+        {positioning.length ? (
+          <ul className="space-y-1 text-muted-foreground">
+            {positioning.map(({ currency, date, net, change }) => (
+              <li key={currency}>
+                <span className="font-medium text-foreground">{currency}</span> · {date} ·
+                Large speculators were {net === 0 ? "net flat" : `net ${net > 0 ? "long" : "short"} by ${Math.abs(net).toLocaleString("en-GB")} contracts`}.
+                {change !== null && ` Net position ${change === 0 ? "was unchanged" : `${change > 0 ? "rose" : "fell"} by ${Math.abs(change).toLocaleString("en-GB")} contracts`} from the previous report.`}
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-muted-foreground">Published positioning is unavailable for this instrument.</p>}
       </div>
-      <p className="mt-3 text-[11px] text-muted-foreground">
-        {summary.unavailable > 0 && `${summary.unavailable} unavailable factor readings omitted. `}
-        {isReal ? "Based on the displayed factor scores." : "Illustrative interpretation of the sample factor scores."}
-      </p>
+      <div>
+        <h4 className="mb-1 font-semibold">Recent economic releases</h4>
+        {isPending ? <p className="text-muted-foreground">Loading the official calendar…</p> : (
+          <CalendarBrief past events={events?.recent ?? []} empty={sourcesUnavailable ? "Official schedules could not be refreshed." : "No recent high- or medium-impact events in the available calendar."} />
+        )}
+      </div>
+      <div>
+        <h4 className="mb-1 font-semibold">Upcoming events · Bratislava time</h4>
+        {!isPending && <CalendarBrief events={events?.upcoming ?? []} empty={sourcesUnavailable ? "Official schedules could not be refreshed." : "No upcoming high- or medium-impact events in the available calendar."} />}
+      </div>
     </section>
   );
 }
@@ -367,7 +412,6 @@ export function InstrumentDetailDialog({
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <TabsContent value="overall" className="m-0">
-            <InstrumentBiasSummary row={row} isReal={isReal} factors={factors} />
             <div className="grid border-b border-border lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
               <ScoreHistoryChart pair={row.pair} score={row.score} />
               <section className="border-t border-border p-4 sm:p-6 lg:border-t-0 lg:border-l">
@@ -385,12 +429,13 @@ export function InstrumentDetailDialog({
                 <p className="mt-5 text-[11px] leading-5 text-muted-foreground">{isReal ? "Current factors from published market sources." : "Sample macro values — live data unavailable."} Historical score curve is illustrative, not recorded daily fundamentals.</p>
               </section>
             </div>
-            <div className="border-b border-border">
+            <div className="grid border-b border-border lg:grid-cols-[minmax(300px,440px)_minmax(0,1fr)]">
             <section className="min-w-0 p-4 sm:p-5">
             <h3 className="mb-4 text-sm font-semibold">Score overview <span className="font-mono text-muted-foreground">{row.pair}</span></h3>
 
           <InstrumentFactors factors={factors} />
             </section>
+            <InstrumentBiasSummary row={row} isReal={isReal} factors={factors} detail={detail} />
             </div>
 
           </TabsContent>

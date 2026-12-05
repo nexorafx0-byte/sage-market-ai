@@ -67,7 +67,7 @@ const BANKS: Record<string, string> = {
   CNY: "People's Bank of China (PBoC)",
 };
 
-function useFeed() {
+export function useInstrumentCalendarFeed() {
   const fetchFeed = useServerFn(getNewsFeed);
   return useQuery({ queryKey: ["news-feed"], queryFn: () => fetchFeed(), staleTime: 5 * 60_000 });
 }
@@ -82,7 +82,7 @@ function thisWeek(events: CalendarEvent[], updatedAt: string) {
 
 export function InstrumentBankReports({ row }: { row: FundamentRow }) {
   const ccys = pairCurrencies(row.pair);
-  const { data, isLoading } = useFeed();
+  const { data, isLoading } = useInstrumentCalendarFeed();
   const events = data
     ? thisWeek(data.calendar, data.updatedAt).filter(
         (e) => ccys.includes(e.country) && e.centralBank,
@@ -208,7 +208,7 @@ function EventList({
 
 export function InstrumentCalendar({ row }: { row: FundamentRow }) {
   const ccys = pairCurrencies(row.pair);
-  const { data, isLoading, isError } = useFeed();
+  const { data, isLoading, isError } = useInstrumentCalendarFeed();
   const month = data ? calendarMonth(calendarDay(new Date(data.updatedAt))) : null;
   const events = data && month ? calendarEventsInRange(data.calendar, month, ccys) : [];
   const sources = data?.calendarSources.filter((source) => ccys.includes(source.currency)) ?? [];
