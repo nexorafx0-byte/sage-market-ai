@@ -110,7 +110,7 @@ export async function purchasePlan(userId: string, plan: Plan) {
     recurring: { interval: string; interval_count: number } | null;
   }>(`prices/${encodeURIComponent(config[plan])}`, {}, "GET");
   const expected =
-    plan === "monthly" ? { amount: 7900, period: "month" } : { amount: 90000, period: "year" };
+    plan === "monthly" ? { amount: 7900, period: "month" } : { amount: 89900, period: "year" };
   if (
     !price.active ||
     price.currency !== "eur" ||

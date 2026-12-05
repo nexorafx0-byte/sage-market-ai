@@ -18,12 +18,12 @@ export const Route = createFileRoute("/cennik")({
       {
         name: "description",
         content:
-          "Free first month, Monthly €79, or Yearly €900 — save €48. Choose the plan for your trading.",
+          "Free first month, Monthly €79, or Yearly €899 — save €49. Choose the plan for your trading.",
       },
       { property: "og:title", content: "Pricing — MARKETMIND" },
       {
         property: "og:description",
-        content: "Free first month · Monthly €79 · Yearly €900 (save €48).",
+        content: "Free first month · Monthly €79 · Yearly €899 (save €49).",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -71,7 +71,6 @@ const plans: Plan[] = [
     features: [
       "Everything in Free",
       "COT and Seasonality",
-      "Supply & Demand analysis",
       "AI Journal and trading plan",
       "Risk manager",
       "Daily & Weekly Bias",
@@ -80,11 +79,11 @@ const plans: Plan[] = [
   {
     key: "yearly",
     name: "Yearly",
-    price: "900 €",
+    price: "899 €",
     period: "year",
-    desc: "Save 48 € compared to monthly",
-    save: "Save 48 €",
-    features: ["Everything in Monthly", "Real-time AI alerts", "Mobile app and priority support"],
+    desc: "Save 49 € compared to monthly",
+    save: "Save 49 €",
+    features: ["Everything in Monthly", "Real-time AI alerts", "Priority support"],
   },
 ];
 
