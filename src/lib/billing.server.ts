@@ -2,7 +2,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-type Plan = "monthly" | "yearly";
+type Plan = "monthly" | "yearly" | "lifetime";
+const lifetimeAmount = 199700;
 type StripeSubscription = {
   status: string;
   latest_invoice: { status: string; amount_paid: number } | null;
@@ -13,6 +14,7 @@ function billingConfig() {
   const key = process.env["STRIPE_SECRET_KEY"];
   const monthly = process.env["STRIPE_MONTHLY_PRICE_ID"];
   const yearly = process.env["STRIPE_YEARLY_PRICE_ID"];
+  const lifetime = process.env["STRIPE_LIFETIME_PRICE_ID"];
   const origin = process.env["MARKETMIND_ORIGIN"];
   if (!key || !monthly || !yearly || monthly === yearly || !origin) {
     throw new Error("Online payments are not configured.");
@@ -21,7 +23,7 @@ function billingConfig() {
   if (url.protocol !== "https:" || url.username || url.password) {
     throw new Error("The billing return address is invalid.");
   }
-  return { key, monthly, yearly, origin: url.origin };
+  return { key, monthly, yearly, lifetime, origin: url.origin };
 }
 
 async function stripe<T>(
@@ -103,20 +105,27 @@ async function subscriptions(customer: string) {
 
 export async function purchasePlan(userId: string, plan: Plan) {
   const config = billingConfig();
+  const priceId = config[plan];
+  if (!priceId) throw new Error("This plan is not configured for online checkout.");
   const price = await stripe<{
     active: boolean;
     currency: string;
     unit_amount: number;
     recurring: { interval: string; interval_count: number } | null;
-  }>(`prices/${encodeURIComponent(config[plan])}`, {}, "GET");
+  }>(`prices/${encodeURIComponent(priceId)}`, {}, "GET");
   const expected =
-    plan === "monthly" ? { amount: 7900, period: "month" } : { amount: 89900, period: "year" };
+    plan === "monthly"
+      ? { amount: 7900, period: "month" }
+      : plan === "yearly"
+        ? { amount: 89900, period: "year" }
+        : { amount: lifetimeAmount, period: null };
   if (
     !price.active ||
     price.currency !== "eur" ||
     price.unit_amount !== expected.amount ||
-    price.recurring?.interval !== expected.period ||
-    price.recurring.interval_count !== 1
+    (expected.period === null
+      ? price.recurring !== null
+      : price.recurring?.interval !== expected.period || price.recurring?.interval_count !== 1)
   ) {
     throw new Error("This subscription price is not configured correctly.");
   }
@@ -173,10 +182,11 @@ export async function purchasePlan(userId: string, plan: Plan) {
       "checkout/sessions",
       {
         customer,
-        mode: "subscription",
+        mode: plan === "lifetime" ? "payment" : "subscription",
+        ...(plan === "lifetime" ? { "payment_method_types[0]": "card" } : {}),
         "metadata[marketmind_plan]": plan,
         expires_at: String((checkoutMinute + 35) * 60),
-        "line_items[0][price]": config[plan],
+        "line_items[0][price]": priceId,
         "line_items[0][quantity]": "1",
         success_url: `${config.origin}/cennik?payment=success`,
         cancel_url: `${config.origin}/cennik`,
@@ -259,6 +269,57 @@ async function synchronizeCustomer(customer: string) {
   }
 }
 
+async function activateLifetime(customer: string, sessionId: string) {
+  const { lifetime } = billingConfig();
+  if (!lifetime) throw new Error("Lifetime checkout is not configured.");
+  const checkout = await stripe<{
+    customer: string;
+    mode: string;
+    payment_status: string;
+    currency: string;
+    amount_total: number;
+    metadata: { marketmind_plan?: string } | null;
+    line_items?: { data: Array<{ price: { id: string }; quantity: number }> };
+    payment_intent?: {
+      id: string;
+      status: string;
+      latest_charge?: { refunded: boolean; disputed: boolean };
+    };
+  }>(
+    `checkout/sessions/${encodeURIComponent(sessionId)}`,
+    {
+      "expand[0]": "line_items",
+      "expand[1]": "payment_intent.latest_charge",
+    },
+    "GET",
+  );
+  const intent = checkout.payment_intent;
+  const items = checkout.line_items?.data;
+  if (
+    checkout.customer !== customer ||
+    checkout.mode !== "payment" ||
+    checkout.metadata?.marketmind_plan !== "lifetime" ||
+    checkout.payment_status !== "paid" ||
+    checkout.currency !== "eur" ||
+    checkout.amount_total !== lifetimeAmount ||
+    items?.length !== 1 ||
+    items[0]?.price.id !== lifetime ||
+    items[0]?.quantity !== 1 ||
+    !intent ||
+    intent.status !== "succeeded" ||
+    !intent.latest_charge ||
+    intent.latest_charge.refunded ||
+    intent.latest_charge.disputed
+  )
+    return;
+  const update = await supabaseAdmin
+    .from("marketmind_memberships")
+    .update({ lifetime_payment_intent: intent.id })
+    .eq("stripe_customer_id", customer)
+    .is("lifetime_payment_intent", null);
+  if (update.error) throw new Error("Could not save lifetime access.");
+}
+
 function validSignature(body: string, header: string, secret: string) {
   const parts = header.split(",").map((part) => part.trim());
   const timestamp = parts.find((part) => part.startsWith("t="))?.slice(2);
@@ -293,14 +354,46 @@ export async function handleStripeWebhook(request: Request) {
     return new Response("Invalid Stripe signature.", { status: 400 });
   }
   try {
-    const event = JSON.parse(body) as { type: string; data: { object: { customer?: string } } };
+    const event = JSON.parse(body) as {
+      type: string;
+      data: {
+        object: {
+          customer?: string;
+          id?: string;
+          payment_intent?: string;
+          refunded?: boolean;
+          metadata?: { marketmind_plan?: string };
+        };
+      };
+    };
+    const object = event.data.object;
+    if (
+      event.type === "charge.refunded" &&
+      object.refunded &&
+      object.payment_intent?.startsWith("pi_")
+    ) {
+      const revoked = await supabaseAdmin
+        .from("marketmind_memberships")
+        .update({ lifetime_payment_intent: null })
+        .eq("lifetime_payment_intent", object.payment_intent);
+      if (revoked.error) throw new Error("Could not revoke refunded lifetime access.");
+      return new Response(null, { status: 204 });
+    }
     const customer = event.data.object.customer;
     if (
       billingEvents.has(event.type) &&
       typeof customer === "string" &&
       /^cus_[A-Za-z0-9]+$/.test(customer)
     ) {
-      await synchronizeCustomer(customer);
+      if (
+        event.type === "checkout.session.completed" &&
+        object.metadata?.marketmind_plan === "lifetime" &&
+        object.id?.startsWith("cs_")
+      ) {
+        await activateLifetime(customer, object.id);
+      } else {
+        await synchronizeCustomer(customer);
+      }
     }
     return new Response(null, { status: 204 });
   } catch (error) {

@@ -55,7 +55,7 @@ export function MarketmindAccessGate({ children }: { children: ReactNode }) {
   const allowed =
     session &&
     !status.isError &&
-    (status.data?.kind === "owner" || (end && Date.parse(end) > Date.now()));
+    (status.data?.kind === "owner" || status.data?.kind === "lifetime" || (end && Date.parse(end) > Date.now()));
   if (allowed) return children;
 
   const checking = session === undefined || (session && status.isPending);
