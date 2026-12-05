@@ -16,6 +16,7 @@ import {
   YAxis,
 } from "recharts";
 
+import { AssetFundamentals } from "@/components/asset-fundamentals";
 import { BiasPanel } from "@/components/bias-panel";
 import { CotOverview } from "@/components/cot-overview";
 import { InstrumentDetailDialog } from "@/components/instrument-detail-dialog";
@@ -49,7 +50,7 @@ export const Route = createFileRoute("/analyza")({
   component: AnalysisPage,
 });
 
-const CATEGORIES = ["All", "Forex", "Commodities", "Indices"] as const;
+const CATEGORIES = ["All", "Forex", "Commodities", "Indices", "Crypto", "Stocks"] as const;
 
 const ScoreSpark = memo(function ScoreSparkInner({ pair, score }: { pair: string; score: number }) {
   const data = scoreHistory(pair, score).map((point) => ({ ...point, score: Math.round(Math.max(-10, Math.min(10, point.score))) }));
@@ -199,7 +200,7 @@ function AnalysisPage() {
                 isLoading ? "bg-muted-foreground" : isError || !live ? "bg-destructive" : "bg-success"
               } animate-pulse`}
             />
-            {statusLine}
+            Macro data · {statusLine}
           </p>
         </div>
 
@@ -252,13 +253,15 @@ function AnalysisPage() {
                   ),
               )}
 
-              {rows.length === 0 && (
+              <AssetFundamentals category={cat} search={q} hasMacroResults={rows.length > 0} />
+
+              {rows.length === 0 && cat !== "Crypto" && cat !== "Stocks" && cat !== "All" && (
                 <p className="text-sm text-muted-foreground">No instrument matches the filter.</p>
               )}
             </div>
 
             <p className="mt-4 text-xs text-muted-foreground">
-              Click an instrument to open the full breakdown (rate, inflation, GDP, COT table and positioning donut chart).
+              Open an instrument to see its fundamental breakdown and sources.
             </p>
 
             <InstrumentDetailDialog
