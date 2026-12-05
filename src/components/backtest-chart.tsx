@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import {
   CandlestickSeries,
   ColorType,
+  HistogramSeries,
+  LineSeries,
   LineStyle,
   createChart,
   createSeriesMarkers,
@@ -26,6 +28,11 @@ import {
   type DrawingType,
   type SimulatedTrade,
 } from "@/lib/backtest-types";
+import {
+  BACKTEST_INDICATORS,
+  backtestIndicatorLines,
+  type BacktestIndicator,
+} from "@/lib/backtest-indicators";
 import { Button } from "@/components/ui/button";
 
 export type ChartTool = "select" | DrawingType;
@@ -41,6 +48,7 @@ type Props = {
   symbol: BacktestSymbolId;
   trades: SimulatedTrade[];
   drawings: Drawing[];
+  indicators: BacktestIndicator[];
   tool: ChartTool;
   levels: ChartLevels | null;
   datasetKey: string;
@@ -67,6 +75,7 @@ export default function BacktestChart({
   symbol,
   trades,
   drawings,
+  indicators,
   tool,
   levels,
   datasetKey,
@@ -76,6 +85,7 @@ export default function BacktestChart({
   const holder = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
+  const indicatorSeries = useRef(new Map<BacktestIndicator, ISeriesApi<"Line" | "Histogram">[]>());
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const priceLinesRef = useRef<IPriceLine[]>([]);
   const createDrawingRef = useRef(onCreateDrawing);
@@ -169,6 +179,7 @@ export default function BacktestChart({
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(refreshOverlay);
       chart.timeScale().unsubscribeSizeChange(refreshOverlay);
       chart.unsubscribeCrosshairMove(crosshair);
+      indicatorSeries.current.clear();
       chart.remove();
       chartRef.current = null;
       seriesRef.current = null;
@@ -215,6 +226,70 @@ export default function BacktestChart({
     lastBar.current = next;
     setOverlayVersion((value) => value + 1);
   }, [candles, datasetKey]);
+
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const seriesByIndicator = indicatorSeries.current;
+
+    for (const { id, color } of BACKTEST_INDICATORS) {
+      const existing = seriesByIndicator.get(id);
+      if (!indicators.includes(id)) {
+        existing?.forEach((series) => chart.removeSeries(series));
+        seriesByIndicator.delete(id);
+        continue;
+      }
+
+      if (id === "volume") {
+        const volume =
+          existing?.[0] ??
+          chart.addSeries(HistogramSeries, {
+            priceFormat: { type: "volume" },
+            priceScaleId: "volume",
+            lastValueVisible: false,
+            priceLineVisible: false,
+          });
+        if (!existing) {
+          volume.priceScale().applyOptions({ scaleMargins: { top: 0.83, bottom: 0 } });
+          seriesByIndicator.set(id, [volume]);
+        }
+        volume.setData(
+          candles.map(({ time, volume, open, close }) =>
+            volume > 0
+              ? {
+                  time: time as UTCTimestamp,
+                  value: volume,
+                  color: close >= open ? "#22c55e80" : "#ef444480",
+                }
+              : { time: time as UTCTimestamp },
+          ),
+        );
+        continue;
+      }
+
+      const lines = backtestIndicatorLines(candles, id);
+      const series =
+        existing ??
+        lines.map((_, index) =>
+          chart.addSeries(LineSeries, {
+            color,
+            lineWidth: index === 0 && id !== "bollinger" ? 2 : 1,
+            lineStyle: index === 0 && id === "bollinger" ? LineStyle.Dashed : LineStyle.Solid,
+            lastValueVisible: false,
+            priceLineVisible: false,
+            crosshairMarkerVisible: false,
+          }),
+        );
+      seriesByIndicator.set(id, series);
+      series.forEach((line, index) => {
+        line.setData(
+          lines[index].map(({ time, value }) => ({ time: time as UTCTimestamp, value })),
+        );
+      });
+    }
+    const frame = requestAnimationFrame(() => setOverlayVersion((value) => value + 1));
+    return () => cancelAnimationFrame(frame);
+  }, [candles, indicators]);
 
   useEffect(() => {
     setDraft(null);
@@ -293,7 +368,7 @@ export default function BacktestChart({
     markersRef.current.setMarkers(markers);
   }, [trades, candles]);
 
-  const chartPoint = (event: React.MouseEvent<HTMLDivElement>): DrawingPoint | null => {
+  const chartPoint = (event: React.PointerEvent<HTMLDivElement>): DrawingPoint | null => {
     const chart = chartRef.current;
     const series = seriesRef.current;
     if (!chart || !series) return null;
@@ -302,21 +377,24 @@ export default function BacktestChart({
     const y = event.clientY - rect.top;
     const pane = chart.paneSize();
     if (x < 0 || y < 0 || x >= pane.width || y >= pane.height) return null;
-    const time = chart.timeScale().coordinateToTime(x);
+    const logical = chart.timeScale().coordinateToLogical(x);
+    if (logical == null || !candles.length) return null;
+    const index = Math.max(0, Math.min(candles.length - 1, Math.round(logical)));
+    const time = candles[index].time;
     const price = series.coordinateToPrice(y);
-    if (typeof time !== "number" || price == null) return null;
+    if (price == null || !Number.isFinite(price)) return null;
     return { time, price };
   };
 
-  const clickDrawing = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (tool === "select") return;
+  const clickDrawing = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (tool === "select" || !event.isPrimary || event.button !== 0) return;
     const point = chartPoint(event);
     if (!point) return;
     if (tool === "horizontal" || tool === "vertical") {
       createDrawingRef.current({ type: tool, from: point, to: point });
       return;
     }
-    if (!draft) {
+    if (!draft || draft.time > (candles.at(-1)?.time ?? 0)) {
       setDraft(point);
       setCursor(point);
       return;
@@ -408,6 +486,38 @@ export default function BacktestChart({
         </g>
       );
     }
+    if (drawing.type === "measure") {
+      const difference = drawing.to.price - drawing.from.price;
+      const pips = difference / getSymbolMeta(symbol).pipSize;
+      const percent = drawing.from.price ? (difference / drawing.from.price) * 100 : 0;
+      const formatSigned = (value: number, digits: number) =>
+        value.toLocaleString("en-GB", { signDisplay: "exceptZero", maximumFractionDigits: digits });
+      const labelX = Math.max(6, Math.min(pane.width - 6, (from.x + to.x) / 2));
+      return (
+        <g key={key}>
+          <path
+            d={`M ${from.x} ${from.y} H ${to.x} V ${to.y}`}
+            stroke={color}
+            strokeDasharray="4 3"
+            fill="none"
+          />
+          <circle cx={from.x} cy={from.y} r={3} fill={color} />
+          <circle cx={to.x} cy={to.y} r={3} fill={color} />
+          <text
+            x={labelX}
+            y={Math.max(14, Math.min(from.y, to.y) - 7)}
+            textAnchor={labelX < 75 ? "start" : labelX > pane.width - 75 ? "end" : "middle"}
+            fontSize={11}
+            fill={color}
+            stroke="var(--background)"
+            strokeWidth={4}
+            paintOrder="stroke"
+          >
+            {formatSigned(pips, 1)} pips · {formatSigned(percent, 2)}%
+          </text>
+        </g>
+      );
+    }
     if (drawing.type === "trend")
       return (
         <line
@@ -436,9 +546,9 @@ export default function BacktestChart({
   };
 
   return (
-    <div className="relative h-[clamp(280px,54svh,620px)] w-full overflow-hidden">
-      <div ref={holder} className="absolute inset-0" />
-      <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+    <div className="relative isolate h-[clamp(280px,54svh,620px)] w-full overflow-hidden">
+      <div ref={holder} className="absolute inset-0 z-0" />
+      <svg className="pointer-events-none absolute inset-0 z-10 h-full w-full" aria-hidden="true">
         <defs>
           <clipPath id={clipId}>
             <rect width={pane?.width ?? 0} height={pane?.height ?? 0} />
@@ -456,22 +566,26 @@ export default function BacktestChart({
         <div
           role="application"
           aria-label={`${tool} drawing surface`}
-          className="absolute inset-0 cursor-crosshair"
-          onClick={clickDrawing}
-          onMouseMove={(event) => setCursor(chartPoint(event))}
-          onMouseLeave={() => setCursor(null)}
+          className="absolute inset-0 z-20 touch-none cursor-crosshair"
+          onPointerUp={clickDrawing}
+          onPointerMove={(event) => {
+            if (draft) setCursor(chartPoint(event));
+          }}
+          onPointerLeave={() => setCursor(null)}
         >
           <span className="pointer-events-none absolute left-3 top-3 rounded-md border border-border bg-card/90 px-2.5 py-1.5 text-[11px] text-muted-foreground">
             {draft
-              ? "Click the second point · Esc cancels"
+              ? "Pick the second point · Esc cancels"
               : tool === "horizontal" || tool === "vertical"
-                ? "Click to place the line"
-                : `Click two chart points to draw a ${tool === "trend" ? "trend line" : tool === "fibonacci" ? "Fibonacci retracement" : "zone"}`}
+                ? "Pick a point to place the line"
+                : tool === "measure"
+                  ? "Pick two points to measure the price move"
+                  : `Pick two points to draw a ${tool === "trend" ? "trend line" : tool === "fibonacci" ? "Fibonacci retracement" : "zone"}`}
           </span>
         </div>
       )}
       {tool === "select" && shownOhlc && (
-        <div className="pointer-events-none absolute left-2 top-2 flex max-w-[85%] flex-wrap gap-x-3 gap-y-1 rounded bg-card/85 px-2 py-1 font-mono text-[10px] text-muted-foreground sm:text-xs">
+        <div className="pointer-events-none absolute left-2 top-2 z-20 flex max-w-[85%] flex-wrap gap-x-3 gap-y-1 rounded bg-card/85 px-2 py-1 font-mono text-[10px] text-muted-foreground sm:text-xs">
           {(["open", "high", "low", "close"] as const).map((field) => (
             <span key={field}>
               {field[0]?.toUpperCase()} {formatPrice(shownOhlc[field], symbol)}
@@ -479,8 +593,15 @@ export default function BacktestChart({
           ))}
         </div>
       )}
+      {indicators.includes("volume") &&
+        candles.length > 0 &&
+        !candles.some((candle) => candle.volume > 0) && (
+          <div className="pointer-events-none absolute bottom-9 left-2 z-20 rounded bg-card/85 px-2 py-1 text-[10px] text-muted-foreground">
+            Volume unavailable
+          </div>
+        )}
       {tool === "select" && candles.length > 0 && (
-        <div className="absolute bottom-9 right-20 flex gap-1">
+        <div className="absolute bottom-9 right-20 z-20 flex gap-1">
           <Button
             type="button"
             size="sm"

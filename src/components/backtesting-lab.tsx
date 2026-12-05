@@ -14,6 +14,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Ruler,
   Trash2,
   TrendingUp,
 } from "lucide-react";
@@ -38,6 +39,7 @@ import {
   quoteTrade,
   rewindTradesToTime,
 } from "@/lib/backtest-engine";
+import { BACKTEST_INDICATORS, type BacktestIndicator } from "@/lib/backtest-indicators";
 import { getBacktestHistory } from "@/lib/backtest-data.functions";
 import {
   BACKTEST_SYMBOLS,
@@ -142,6 +144,7 @@ export default function BacktestingLab() {
   const [speed, setSpeed] = useState(1);
   const [trades, setTrades] = useState<SimulatedTrade[]>([]);
   const [drawings, setDrawings] = useState<Drawing[]>([]);
+  const [indicators, setIndicators] = useState<BacktestIndicator[]>([]);
   const [tool, setTool] = useState<ChartTool>("select");
   const [notes, setNotes] = useState("");
   const [name, setName] = useState("EURUSD strategy test");
@@ -532,6 +535,7 @@ export default function BacktestingLab() {
                   { id: "horizontal", icon: Minus, label: "Horizontal line" },
                   { id: "vertical", icon: SeparatorVertical, label: "Vertical line" },
                   { id: "zone", icon: Box, label: "Price zone" },
+                  { id: "measure", icon: Ruler, label: "Measure price move" },
                 ] as const
               ).map((item) => (
                 <Button
@@ -569,6 +573,28 @@ export default function BacktestingLab() {
                 <Trash2 />
               </Button>
             </div>
+            <div role="group" aria-label="Technical indicators" className="flex flex-wrap items-center gap-1 border-b border-border px-2 py-1.5">
+              {BACKTEST_INDICATORS.map(({ id, label, color }) => {
+                const active = indicators.includes(id);
+                return (
+                  <Button
+                    key={id}
+                    type="button"
+                    size="sm"
+                    variant={active ? "secondary" : "ghost"}
+                    aria-pressed={active}
+                    onClick={() =>
+                      setIndicators((current) =>
+                        current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+                      )
+                    }
+                  >
+                    {active && <span className="size-2 rounded-full" style={{ backgroundColor: color }} />}
+                    {label}
+                  </Button>
+                );
+              })}
+            </div>
             <ClientOnly
               fallback={
                 <div className="flex h-[clamp(280px,54svh,620px)] items-center justify-center">
@@ -589,6 +615,7 @@ export default function BacktestingLab() {
                   symbol={loadedSymbol}
                   trades={visibleTrades}
                   drawings={drawings}
+                  indicators={indicators}
                   tool={tool}
                   levels={browsingHistory || !datasetMatches ? null : levels}
                   datasetKey={`${datasetKey}:${view}`}

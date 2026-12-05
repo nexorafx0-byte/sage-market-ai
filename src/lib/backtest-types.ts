@@ -85,7 +85,7 @@ export type SimulatedTrade = {
 };
 
 export type DrawingPoint = { time: number; price: number };
-export type DrawingType = "trend" | "fibonacci" | "zone" | "horizontal" | "vertical";
+export type DrawingType = "trend" | "fibonacci" | "zone" | "horizontal" | "vertical" | "measure";
 export type Drawing = {
   id: string;
   type: DrawingType;
