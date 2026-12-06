@@ -66,6 +66,12 @@ const plans = [
     period: "year · save 39 €",
     items: ["Everything in Monthly", "Real-time AI alerts", "Mobile app", "Priority support"],
   },
+  {
+    name: "Lifetime",
+    price: "1,997",
+    period: "one-time payment",
+    items: ["Everything in Yearly", "Lifetime access"],
+  },
 ];
 
 const keyTools = [
@@ -228,7 +234,7 @@ function Landing() {
             </a>
             .
           </p>
-          <div className="stagger-children mt-10 grid gap-4 md:grid-cols-3">
+          <div className="stagger-children mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {plans.map((p) => (
               <div
                 key={p.name}
@@ -246,7 +252,7 @@ function Landing() {
                 </div>
                 <div className="mt-4 font-mono text-3xl font-bold">
                   {p.price} €
-                  <span className="text-sm font-normal text-muted-foreground"> /{p.period}</span>
+                  <span className="text-sm font-normal text-muted-foreground"> {p.name === "Lifetime" ? p.period : `/${p.period}`}</span>
                 </div>
                 <ul className="mt-5 space-y-2 text-sm text-muted-foreground">
                   {p.items.map((i) => (

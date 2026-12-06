@@ -12,10 +12,10 @@ export const Route = createFileRoute("/cennik")({
       { title: "Pricing — MARKETMIND" },
       {
         name: "description",
-        content: "Free first month, Monthly €39, or Yearly €429. Choose the plan for your trading.",
+        content: "Free first month, Monthly €39, Yearly €429, or Lifetime €1,997. Choose the plan for your trading.",
       },
       { property: "og:title", content: "Pricing — MARKETMIND" },
-      { property: "og:description", content: "Free first month · Monthly €39 · Yearly €429." },
+      { property: "og:description", content: "Free first month · Monthly €39 · Yearly €429 · Lifetime €1,997." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -72,6 +72,13 @@ const plans: Plan[] = [
       "Mobile app and priority support",
     ],
   },
+  {
+    name: "Lifetime",
+    price: "1,997 €",
+    period: "one-time payment",
+    desc: "Lifetime access to MARKETMIND",
+    features: ["Everything in Yearly", "Lifetime access"],
+  },
 ];
 
 function PricingPage() {
@@ -79,7 +86,7 @@ function PricingPage() {
     <>
       <PageHeader title="Pricing" subtitle="Cancel anytime · 7 days free" />
       <p className="px-6 text-center text-xs text-muted-foreground">Chart reference rates are available free of charge from the <a href={ECB_RATES_URL} target="_blank" rel="noreferrer" className="underline">European Central Bank</a>.</p>
-      <div className="stagger-children grid gap-5 p-6 lg:grid-cols-3">
+      <div className="stagger-children grid gap-5 p-6 sm:grid-cols-2 xl:grid-cols-4">
         {plans.map((p) => (
           <div
             key={p.name}
@@ -97,7 +104,7 @@ function PricingPage() {
             <p className="text-sm text-muted-foreground">{p.desc}</p>
             <div className="mt-4 flex items-baseline gap-1">
               <span className="font-mono text-4xl font-bold">{p.price}</span>
-              <span className="text-sm text-muted-foreground">/{p.period}</span>
+              <span className="text-sm text-muted-foreground">{p.name === "Lifetime" ? p.period : `/${p.period}`}</span>
             </div>
             <ul className="mt-6 space-y-3 text-sm">
               {p.features.map((f) => (
