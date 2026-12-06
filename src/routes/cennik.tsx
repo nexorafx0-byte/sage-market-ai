@@ -12,10 +12,10 @@ export const Route = createFileRoute("/cennik")({
       { title: "Pricing — MARKETMIND" },
       {
         name: "description",
-        content: "Free first month, Monthly €79, or Yearly €900 — save €48. Choose the plan for your trading.",
+        content: "Free first month, Monthly €49, or Yearly €900. Choose the plan for your trading.",
       },
       { property: "og:title", content: "Pricing — MARKETMIND" },
-      { property: "og:description", content: "Free first month · Monthly €79 · Yearly €900 (save €48)." },
+      { property: "og:description", content: "Free first month · Monthly €49 · Yearly €900." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -30,7 +30,6 @@ type Plan = {
   desc: string;
   features: string[];
   highlight?: boolean;
-  save?: string;
 };
 
 const plans: Plan[] = [
@@ -49,7 +48,7 @@ const plans: Plan[] = [
   },
   {
     name: "Monthly",
-    price: "79 €",
+    price: "49 €",
     period: "month",
     desc: "For active traders",
     highlight: true,
@@ -66,8 +65,7 @@ const plans: Plan[] = [
     name: "Yearly",
     price: "900 €",
     period: "year",
-    desc: "Save 48 € compared to monthly",
-    save: "Save 48 €",
+    desc: "Billed annually",
     features: [
       "Everything in Monthly",
       "Real-time AI alerts",
@@ -93,11 +91,6 @@ function PricingPage() {
             {p.highlight && (
               <span className="mb-3 inline-block rounded-full bg-accent px-2.5 py-0.5 text-xs font-medium text-accent-foreground">
                 Most popular
-              </span>
-            )}
-            {p.save && (
-              <span className="mb-3 ml-2 inline-block rounded-full bg-primary/15 px-2.5 py-0.5 text-xs font-medium text-primary">
-                {p.save}
               </span>
             )}
             <h2 className="text-lg font-semibold tracking-tight">{p.name}</h2>
