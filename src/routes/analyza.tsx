@@ -210,7 +210,7 @@ function AnalysisPage() {
             <TabsTrigger value="fundament">Fundament</TabsTrigger>
             <TabsTrigger value="cot">COT</TabsTrigger>
             <TabsTrigger value="sezonnost">Seasonality</TabsTrigger>
-            <TabsTrigger value="bias">Daily & Weekly Bias</TabsTrigger>
+            <TabsTrigger value="bias">Weekly Bias</TabsTrigger>
           </TabsList>
 
           <TabsContent value="fundament" className="animate-rise mt-5">
@@ -342,7 +342,7 @@ function AnalysisPage() {
           </TabsContent>
 
           <TabsContent value="bias" className="animate-rise mt-5">
-            <BiasPanel instruments={allRows.map((r) => ({ pair: r.pair, category: r.category }))} />
+            <BiasPanel instruments={allRows} updatedAt={live?.updatedAt} />
           </TabsContent>
 
 
