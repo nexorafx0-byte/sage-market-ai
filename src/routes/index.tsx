@@ -48,7 +48,7 @@ const plans = [
   },
   {
     name: "Monthly",
-    price: "49",
+    price: "39",
     period: "month",
     highlight: true,
     items: [
@@ -62,8 +62,8 @@ const plans = [
   },
   {
     name: "Yearly",
-    price: "900",
-    period: "year",
+    price: "429",
+    period: "year · save 39 €",
     items: ["Everything in Monthly", "Real-time AI alerts", "Mobile app", "Priority support"],
   },
 ];
