@@ -24,6 +24,7 @@ type Source = {
 };
 
 const BLS_URL = "https://www.bls.gov/schedule/news_release/";
+const BEA_URL = "https://www.bea.gov/news/schedule";
 const FED_URL = "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm";
 const BOC_URL = "https://www.bankofcanada.ca/core-functions/monetary-policy/key-interest-rate/";
 const MONTHS =
@@ -32,34 +33,48 @@ const MONTHS =
   );
 
 function blsEvents(text: string): EventRow[] {
+  return usCalendarEvents(text, "bls");
+}
+
+function beaEvents(text: string): EventRow[] {
+  return usCalendarEvents(text, "bea");
+}
+
+function usCalendarEvents(text: string, source: "bls" | "bea"): EventRow[] {
   const calendar = new ICAL.Component(ICAL.parse(text));
   return calendar.getAllSubcomponents("vevent").flatMap((component) => {
     const event = new ICAL.Event(component);
     const start = event.startDate;
     const title = event.summary?.trim();
     if (!start || !title || component.getFirstPropertyValue("status") === "CANCELLED") return [];
-    const day = start.toString().slice(0, 10);
-    const impact = /^(Consumer Price Index|Employment Situation)$/.test(title)
+    const isBea = source === "bea";
+    const isPce = /^Personal Income and Outlays\b/i.test(title);
+    const isGdp = /^(?:Gross Domestic Product|GDP)\b/i.test(title) &&
+      /advance|estimate|quarter/i.test(title) && !/^(?:GDP|Gross Domestic Product) by /i.test(title);
+    if (isBea && !isPce && !isGdp) return [];
+    const impact = isBea || /^(?:Consumer Price Index|Employment Situation)(?:$|\s+for\b)/i.test(title)
       ? "High"
-      : /Producer Price Index|Labor Turnover|Employment Cost Index|Productivity and Costs/.test(
-            title,
-          )
+      : /Producer Price Index|Labor Turnover|Employment Cost Index|Productivity and Costs/i.test(title)
         ? "Medium"
         : "Low";
-    const time = start.isDate
-      ? null
-      : fromZonedTime(start.toString().slice(0, 19), "America/New_York").toISOString();
+    const dateTime = start.toString();
+    const day = dateTime.slice(0, 10);
+    const time = start.isDate ? null : dateTime.endsWith("Z")
+      ? new Date(dateTime).toISOString()
+      : fromZonedTime(dateTime.slice(0, 19), "America/New_York").toISOString();
+    const eventDate = time ? calendarDay(new Date(time), "America/New_York") : day;
+    const eventName = isPce ? `PCE inflation · ${title}` : title;
     return [
       {
-        id: `bls:${day}:${title}`,
-        source_key: "bls",
-        source_name: "U.S. Bureau of Labor Statistics",
-        source_url: BLS_URL,
-        event_date: day,
+        id: `${source}:${eventDate}:${title}`,
+        source_key: source,
+        source_name: isBea ? "U.S. Bureau of Economic Analysis" : "U.S. Bureau of Labor Statistics",
+        source_url: isBea ? BEA_URL : BLS_URL,
+        event_date: eventDate,
         event_time_utc: time,
         time_confirmed: time !== null,
         currency: "USD",
-        event_name: title,
+        event_name: eventName,
         indicator: title,
         impact,
       },
@@ -158,6 +173,15 @@ const sources: Source[] = [
     feed: "https://www.bls.gov/schedule/news_release/bls.ics",
     terms: "https://www.bls.gov/bls/linksite.htm",
     parse: blsEvents,
+  },
+  {
+    key: "bea",
+    currency: "USD",
+    name: "U.S. Bureau of Economic Analysis",
+    url: BEA_URL,
+    feed: "https://www.bea.gov/news/schedule/ics/online-calendar-subscription.ics",
+    terms: "https://www.bea.gov/about/policies-and-information",
+    parse: beaEvents,
   },
   {
     key: "fed",

@@ -51,6 +51,13 @@ export const Route = createFileRoute("/news")({
 
 const IMPACTS = ["All", "High", "Medium", "Low"] as const;
 
+function eventTitle(title: string) {
+  if (/^Employment Situation\b/i.test(title)) return `Unemployment rate & Nonfarm Payrolls (NFP) · ${title}`;
+  if (/^Consumer Price Index\b/i.test(title)) return `CPI inflation · ${title}`;
+  if (/^Producer Price Index\b/i.test(title)) return `PPI inflation · ${title}`;
+  return title;
+}
+
 function impactClass(impact: string) {
   const i = impact.toLowerCase();
   if (i === "high") return "bg-destructive/15 text-destructive border-destructive/30";
@@ -106,7 +113,7 @@ function NewsPage() {
       if (day < start || day > end) return false;
       if (impact !== "All" && e.impact.toLowerCase() !== impact.toLowerCase()) return false;
       if (currency !== "All" && e.country !== currency) return false;
-      if (q && !e.title.toLowerCase().includes(q)) return false;
+      if (q && !eventTitle(e.title).toLowerCase().includes(q)) return false;
       return true;
     });
   }, [data.calendar, impact, currency, search, horizon, today, timeZone]);
@@ -255,7 +262,7 @@ function NewsPage() {
                               rel="noreferrer"
                               className="hover:underline"
                             >
-                              {e.title}
+                              {eventTitle(e.title)}
                             </a>
                             <EventAi event={e} />
                             {e.referencePeriod && (
@@ -265,11 +272,11 @@ function NewsPage() {
                           <td className="px-3 py-2">
                             <span
                               className={cn(
-                                "rounded-full border px-2 py-0.5 text-[11px] font-medium",
+                                "whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium",
                                 impactClass(e.impact),
                               )}
                             >
-                              {e.impact}
+                              {e.impact === "High" ? "High impact" : e.impact}
                             </span>
                           </td>
                           <td className="px-3 py-2 text-right font-mono text-xs">
