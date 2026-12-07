@@ -451,6 +451,10 @@ export type Database = {
         Args: { p_token: string }
         Returns: boolean
       }
+      replace_economic_calendar_schedule: {
+        Args: { p_events: Json; p_source: string; p_today: string }
+        Returns: undefined
+      }
     }
     Enums: {
       account_connection_status: "manual" | "pending" | "connected" | "error"
