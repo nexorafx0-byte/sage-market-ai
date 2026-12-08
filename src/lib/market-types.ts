@@ -43,7 +43,7 @@ export type MarketAnalysis = {
   cotReportDate: string;
   fundament: FundamentRow[];
   details: Record<string, InstrumentDetailReal>;
-  cotSummary: { asset: string; net: number; change: number; extreme: number }[];
+  cotSummary: { asset: string; net: number; change: number; extreme: number; group?: "commercial" | "noncommercial" }[];
   seasonality: { month: string; value: number }[];
   seasonalityNote: string;
   zones: {

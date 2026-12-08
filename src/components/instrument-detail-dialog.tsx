@@ -1,3 +1,4 @@
+import { cotScoringGroup } from "@/lib/cot-scoring";
 import {
   Area,
   AreaChart,
@@ -279,8 +280,9 @@ function InstrumentBiasSummary({ row, isReal, factors, detail }: {
 }) {
   const summary = instrumentBiasSummary(row, factors);
   const tone = summary.bias === "Long bias" ? "text-success" : summary.bias === "Short bias" ? "text-destructive" : "text-muted-foreground";
+  const group = cotScoringGroup(row.category, row.pair);
   const positioning = detail ? cotCurrencyPanels(row, detail).flatMap(({ currency, cot }) => {
-    const latest = positioningChange(cot.noncommercial);
+    const latest = positioningChange(cot[group]);
     return latest ? [{ currency, ...latest }] : [];
   }) : [];
   const marketContext = factors.filter((factor) => ["trend", "season"].includes(factor.key) && !/^n\/a/i.test(factor.value));
@@ -330,7 +332,7 @@ function InstrumentBiasSummary({ row, isReal, factors, detail }: {
             {positioning.map(({ currency, date, net, change }) => (
               <li key={currency}>
                 <span className="font-medium text-foreground">{currency}</span> · {date} ·
-                Large speculators were {net === 0 ? "net flat" : `net ${net > 0 ? "long" : "short"} by ${Math.abs(net).toLocaleString("en-GB")} contracts`}.
+                {group === "commercial" ? "Commercial traders" : "Large speculators"} were {net === 0 ? "net flat" : `net ${net > 0 ? "long" : "short"} by ${Math.abs(net).toLocaleString("en-GB")} contracts`}.
                 {change !== null && ` Net position ${change === 0 ? "was unchanged" : `${change > 0 ? "rose" : "fell"} by ${Math.abs(change).toLocaleString("en-GB")} contracts`} from the previous report.`}
               </li>
             ))}

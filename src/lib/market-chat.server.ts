@@ -1,3 +1,4 @@
+import { cotScoringGroup } from "./cot-scoring";
 import { addCalendarDays, calendarDay, calendarWeek, eventDay } from "./economic-calendar";
 import { getOfficialCalendar } from "./economic-calendar.server";
 import { instrumentBiasSummary, positioningChange } from "./instrument-bias-summary";
@@ -183,13 +184,14 @@ function instrumentReply(
       );
   }
   if (intent.cot) {
+    const commercial = cotScoringGroup(row.category, row.pair) === "commercial";
     const detail = analysis.details[row.pair];
     const panels = detail
       ? cotCurrencyPanels(row, detail).flatMap(({ currency, cot }) => {
-          const latest = positioningChange(cot.noncommercial);
+          const latest = positioningChange(cot[commercial ? "commercial" : "noncommercial"]);
           if (!latest) return [];
           return [
-            `${currency} · ${latest.date} · ${sk ? "čistá pozícia špekulantov" : "speculators’ net position"} ${signed(latest.net)}${latest.change === null ? "" : ` · ${sk ? "zmena od predošlého reportu" : "change since previous report"} ${signed(latest.change)}`}`,
+            `${currency} · ${latest.date} · ${commercial ? (sk ? "čistá pozícia skupiny Commercial" : "commercial traders’ net position") : (sk ? "čistá pozícia špekulantov" : "speculators’ net position")} ${signed(latest.net)}${latest.change === null ? "" : ` · ${sk ? "zmena od predošlého reportu" : "change since previous report"} ${signed(latest.change)}`}`,
           ];
         })
       : [];

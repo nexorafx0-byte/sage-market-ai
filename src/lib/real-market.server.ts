@@ -2,6 +2,7 @@
 // World Bank (inflation, GDP), FRED (policy rates, prices -> seasonality, trend, S&D zones).
 // Optionally FRED (if a valid FRED_API_KEY is set) for monthly US inflation.
 
+import { cotScoringGroup } from "./cot-scoring";
 import type { FundamentCategory, FundamentRow } from "./mock-data";
 import type {
   CotWeekReal,
@@ -197,10 +198,13 @@ function cotPositions(rows: CotRow[]): InstrumentDetailReal["cot"] {
   };
 }
 
-/** Non-commercial net position as % of open interest + percentile over available history. */
-function cotStats(rows: CotRow[] | undefined) {
+/** Group net position as a share of open interest and historical percentile. */
+function cotStats(rows: CotRow[] | undefined, group: "commercial" | "noncommercial" = "noncommercial") {
   if (!rows || rows.length === 0) return null;
-  const nets = rows.map((r) => r.nc.l - r.nc.s);
+  const nets = rows.map((r) => {
+    const positions = group === "commercial" ? r.cm : r.nc;
+    return positions.l - positions.s;
+  });
   const latest = nets[0];
   const prev = nets[1] ?? latest;
   const sorted = [...nets].sort((a, b) => a - b);
@@ -581,7 +585,8 @@ async function buildFresh(): Promise<MarketAnalysis> {
 
   for (const item of NON_FX) {
     const rows = cot.get(item.cot) ?? [];
-    const st = cotStats(rows);
+    const group = cotScoringGroup(item.category, item.pair);
+    const st = cotStats(rows, group);
     const cotScore = st ? clamp(st.pctOfOi * 25) : 0;
     const real = usRate - usInfl;
     const rateScore =
@@ -641,9 +646,9 @@ async function buildFresh(): Promise<MarketAnalysis> {
             ? `netto ${st.net.toLocaleString("sk-SK")} (${st.percentile}. percentil)`
             : "n/a",
           score: r1(cotScore),
-          source: "CFTC — Commitments of Traders (Non-Commercial)",
+          source: `CFTC — Commitments of Traders (${group === "commercial" ? "Commercial" : "Non-Commercial"})`,
           updated: fmtDate(cotDate),
-          note: "Net position of large speculators as % of open interest.",
+          note: group === "commercial" ? "Net position of commercial traders as % of open interest." : "Net position of large speculators as % of open interest.",
         },
       ],
     };
@@ -670,19 +675,19 @@ async function buildFresh(): Promise<MarketAnalysis> {
   }
 
   // ---- COT overview ----
-  const summaryList: { asset: string; code: string }[] = [
+  const summaryList: { asset: string; code: string; group?: "commercial" }[] = [
     { asset: "EUR", code: CCY.EUR.cot },
     { asset: "GBP", code: CCY.GBP.cot },
     { asset: "JPY", code: CCY.JPY.cot },
     { asset: "USD index", code: CCY.USD.cot },
-    { asset: "GOLD", code: "088691" },
-    { asset: "WTI", code: "067651" },
+    { asset: "GOLD", code: "088691", group: "commercial" },
+    { asset: "WTI", code: "067651", group: "commercial" },
     { asset: "S&P 500", code: "13874A" },
   ];
   const cotSummary = summaryList
     .map((s) => {
-      const st = cotStats(cot.get(s.code));
-      return st ? { asset: s.asset, net: st.net, change: st.change, extreme: st.percentile } : null;
+      const st = cotStats(cot.get(s.code), s.group);
+      return st ? { asset: s.asset, net: st.net, change: st.change, extreme: st.percentile, group: s.group ?? "noncommercial" } : null;
     })
     .filter(Boolean) as MarketAnalysis["cotSummary"];
 
@@ -845,13 +850,16 @@ async function enrichFactors(
   type Factor = NonNullable<FundamentRow["factors"]>[number];
 
   const finalize = (row: FundamentRow, extra: Factor[]) => {
+    const commercial = cotScoringGroup(row.category, row.pair) === "commercial";
+    const commercialValue = details[row.pair]?.macro.find(({ label }) => label === "COT positioning")?.value;
     const core: Factor[] = [
-      { key: "cot", label: "COT", value: "Non-commercial net", score: row.cotScore, source: "CFTC COT" },
+      { key: "cot", label: commercial ? "COT · Commercial" : "COT", value: commercial ? commercialValue ?? "n/a" : "Non-commercial net", score: row.cotScore, source: "CFTC COT" },
       { key: "gdp", label: "GDP", value: row.gdp, score: row.gdpScore, source: "World Bank" },
       { key: "rates", label: "Interest rates", value: row.rate, score: row.rateScore, source: "FRED policy rates" },
       { key: "infl", label: "Inflation", value: row.infl, score: row.inflScore, source: "World Bank / FRED" },
     ];
-    const all = [...core, ...extra].map((x) => ({ ...x, score: r1(clamp(x.score)) }));
+    const applicable = commercial ? extra.filter(({ key }) => key !== "retailpos") : extra;
+    const all = [...core, ...applicable].map((x) => ({ ...x, score: r1(clamp(x.score)) }));
     const order = ["cot", "gdp", "season", "trend", "retail", "retailpos", "mpmi", "spmi", "rates", "infl", "emp"];
     all.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
     row.factors = all;
@@ -860,7 +868,7 @@ async function enrichFactors(
     row.bias = bias(row.score);
     const d = details[row.pair];
     if (d) {
-      for (const x of extra) {
+      for (const x of applicable) {
         d.macro.push({ label: x.label, value: x.value, score: x.score, source: x.source, updated: "latest available", note: "" });
       }
     }

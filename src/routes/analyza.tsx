@@ -24,6 +24,7 @@ import { PageHeader, Panel, ScoreBar } from "@/components/page-shell";
 import { SeasonalityPanel } from "@/components/seasonality-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getMarketAnalysis } from "@/lib/market-analysis.functions";
+import type { MarketAnalysis } from "@/lib/market-types";
 import type { FundamentRow } from "@/lib/mock-data";
 import { cotData, fundamentScore } from "@/lib/mock-data";
 import { scoreHistory } from "@/lib/score-history";
@@ -128,7 +129,7 @@ function AnalysisPage() {
   const [cached, setCached] = useState<Awaited<ReturnType<typeof getMarketAnalysis>> | null>(null);
   useEffect(() => {
     try {
-      const raw = localStorage.getItem("mm-analysis");
+      const raw = localStorage.getItem("mm-analysis-v2");
       if (raw) setCached(JSON.parse(raw));
     } catch {}
   }, []);
@@ -139,7 +140,7 @@ function AnalysisPage() {
       try {
         if (d?.fundament?.length && lastSaved.current !== d.updatedAt) {
           lastSaved.current = d.updatedAt;
-          localStorage.setItem("mm-analysis", JSON.stringify(d));
+          localStorage.setItem("mm-analysis-v2", JSON.stringify(d));
         }
       } catch {}
       return d;
@@ -163,7 +164,7 @@ function AnalysisPage() {
       factors: row.factors?.map((factor) => ({ ...factor, score: whole(factor.score) })),
     };
   });
-  const cotRows = live?.cotSummary?.length ? live.cotSummary : cotData;
+  const cotRows: MarketAnalysis["cotSummary"] = live?.cotSummary?.length ? live.cotSummary : cotData;
   const cotRow = allRows.find((r) => r.pair === cotPair) ?? allRows[0] ?? null;
 
 
@@ -312,7 +313,7 @@ function AnalysisPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-mono font-semibold">{c.asset}</span>
                       <span className="font-mono text-sm">
-                        Netto {c.net.toLocaleString("sk-SK")}
+                        {c.group === "commercial" ? "Commercial net" : c.group === "noncommercial" ? "Non-commercial net" : "Net"} {c.net.toLocaleString("sk-SK")}
                       </span>
                       <span
                         className={

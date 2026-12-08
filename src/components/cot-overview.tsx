@@ -1,3 +1,4 @@
+import { cotScoringGroup } from "@/lib/cot-scoring";
 import {
   Bar,
   BarChart,
@@ -47,7 +48,7 @@ const tooltipStyle = {
   fontSize: 12,
 } as const;
 
-function CotHistoryCharts({ cot }: { cot: CotPositionsReal }) {
+function CotHistoryCharts({ cot, group }: { cot: CotPositionsReal; group: CotGroup }) {
   const series = ORDER.map((group) => ({ group, weeks: cot[group] }));
   const base = series[0]?.weeks ?? [];
   if (base.length === 0) return null;
@@ -68,7 +69,7 @@ function CotHistoryCharts({ cot }: { cot: CotPositionsReal }) {
 
   const flowData = base.flatMap((_, i) => {
     const idx = base.length - 1 - i;
-    const w = series[1]?.weeks[idx] ?? base[idx];
+    const w = cot[group][idx] ?? base[idx];
     return w ? [{ date: shortDate(w.date), long: w.longOi, short: -w.shortOi }] : [];
   });
 
@@ -107,7 +108,7 @@ function CotHistoryCharts({ cot }: { cot: CotPositionsReal }) {
       </div>
 
       <div className="rounded-lg border border-border p-3">
-        <p className="mb-2 text-xs font-semibold">Long vs Short — Non-commercial (open contracts)</p>
+        <p className="mb-2 text-xs font-semibold">Long vs Short — {DONUT_LABEL[group]} (open contracts)</p>
         <div className="h-52">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={flowData} stackOffset="sign" margin={{ top: 5, right: 8, bottom: 0, left: 0 }}>
@@ -182,14 +183,14 @@ function Donut({ title, long, short }: { title: string; long: number; short: num
   );
 }
 
-function CurrencyCotPanel({ panel }: { panel: CotCurrencyReal }) {
+function CurrencyCotPanel({ panel, group }: { panel: CotCurrencyReal; group: CotGroup }) {
   const hasLatest = ORDER.every((group) => (panel.cot[group]?.length ?? 0) > 0);
 
   return (
     <section className="min-w-0 border-t border-border pt-4">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h4 className="font-mono text-lg font-semibold">{panel.currency}</h4>
-        <span className="font-mono text-[10px] text-muted-foreground">CFTC {panel.code} · {panel.cot.noncommercial[0]?.date ?? "Report unavailable"}</span>
+        <span className="font-mono text-[10px] text-muted-foreground">CFTC {panel.code} · {panel.cot[group][0]?.date ?? "Report unavailable"}</span>
       </div>
 
       {!hasLatest ? (
@@ -206,7 +207,7 @@ function CurrencyCotPanel({ panel }: { panel: CotCurrencyReal }) {
             })}
           </div>
 
-          <CotHistoryCharts cot={panel.cot} />
+          <CotHistoryCharts cot={panel.cot} group={group} />
 
           <div className="mt-4 overflow-x-auto rounded-lg border border-border">
             <table className="w-full min-w-[680px] border-collapse text-right font-mono text-xs">
@@ -269,8 +270,9 @@ export function CotOverview({
   reportDate?: string;
 }) {
   const panels = cotCurrencyPanels(row, detail);
+  const group = cotScoringGroup(row.category, row.pair);
 
-  const latest: CotWeekReal | undefined = panels[0]?.cot.noncommercial[0];
+  const latest: CotWeekReal | undefined = panels[0]?.cot[group][0];
 
   return (
     <div className="min-w-0">
@@ -286,7 +288,7 @@ export function CotOverview({
       </div>
 
       <div className="grid items-start gap-6 xl:grid-cols-2">
-        {panels.map((panel) => <CurrencyCotPanel key={panel.currency} panel={panel} />)}
+        {panels.map((panel) => <CurrencyCotPanel key={panel.currency} panel={panel} group={group} />)}
       </div>
     </div>
   );
