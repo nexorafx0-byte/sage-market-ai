@@ -227,6 +227,7 @@ function NewsPage() {
             </p>
           )}
 
+          <p className="mb-3 text-xs text-muted-foreground">Forecast (baseline) repeats the last published value. Market consensus is unavailable from the official calendar. Actual values appear when a supported release publishes them.</p>
           <div className="space-y-6">
             {grouped.map(([day, list]) => (
               <div key={dayLabel(day)} className="animate-rise">
@@ -234,15 +235,16 @@ function NewsPage() {
                   {dayLabel(day)}
                 </div>
                 <div className="overflow-x-auto rounded-lg border border-border">
-                  <table className="w-full min-w-[35rem] text-sm">
+                  <table className="w-full min-w-[45rem] text-sm">
                     <thead className="bg-secondary/40 text-xs uppercase tracking-wide text-muted-foreground">
                       <tr>
                         <th className="px-3 py-2 text-left">Time</th>
                         <th className="px-3 py-2 text-left">Cur.</th>
                         <th className="px-3 py-2 text-left">Event</th>
                         <th className="px-3 py-2 text-left">Impact</th>
-                        <th className="px-3 py-2 text-right">Actual</th>
                         <th className="px-3 py-2 text-right">Previous</th>
+                        <th className="px-3 py-2 text-right">Forecast (baseline)</th>
+                        <th className="px-3 py-2 text-right">Actual</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -265,6 +267,7 @@ function NewsPage() {
                               {eventTitle(e.title)}
                             </a>
                             <EventAi event={e} />
+                            {e.valueLabel && <p className="text-xs text-muted-foreground">Values shown for {e.valueLabel}</p>}
                             {e.referencePeriod && (
                               <p className="text-xs text-muted-foreground">{e.referencePeriod}</p>
                             )}
@@ -279,12 +282,9 @@ function NewsPage() {
                               {e.impact === "High" ? "High impact" : e.impact}
                             </span>
                           </td>
-                          <td className="px-3 py-2 text-right font-mono text-xs">
-                            {e.actual || "—"}
-                          </td>
-                          <td className="px-3 py-2 text-right font-mono text-xs text-muted-foreground">
-                            {e.previous || "—"}
-                          </td>
+                          <td className="px-3 py-2 text-right font-mono text-xs text-muted-foreground">{e.previous || "—"}</td>
+                          <td className="px-3 py-2 text-right font-mono text-xs text-muted-foreground">{e.forecast || "—"}</td>
+                          <td className="px-3 py-2 text-right font-mono text-xs">{e.actual || "—"}</td>
                         </tr>
                       ))}
                     </tbody>

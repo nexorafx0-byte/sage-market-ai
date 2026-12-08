@@ -204,11 +204,18 @@ const sources: Source[] = [
   ...centralBankSources,
 ];
 
+function blsIndicator(title: string) {
+  if (/^Consumer Price Index(?:$| for )/i.test(title)) return "cpi";
+  if (/^Employment Situation(?:$| for )/i.test(title)) return "empsit";
+  return null;
+}
+
 async function addBlsValues(event: EventRow): Promise<EventRow> {
   const today = calendarDay(new Date(), "America/New_York");
+  const indicator = blsIndicator(event.event_name);
   if (
-    event.event_name !== "Consumer Price Index" ||
-    event.event_date < addCalendarDays(today, -35) ||
+    !indicator ||
+    event.event_date < addCalendarDays(today, -65) ||
     event.event_date > today ||
     !event.event_time_utc ||
     Date.parse(event.event_time_utc) > Date.now()
@@ -216,12 +223,25 @@ async function addBlsValues(event: EventRow): Promise<EventRow> {
     return event;
 
   const [year, month, day] = event.event_date.split("-");
-  const url = `https://www.bls.gov/news.release/archives/cpi_${month}${day}${year}.htm`;
+  const url = `https://www.bls.gov/news.release/archives/${indicator}_${month}${day}${year}.htm`;
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(4_000) });
     if (!response.ok) return event;
     const $ = load(await response.text());
     const text = ($("pre").first().text() || $("main").text()).replace(/\s+/g, " ");
+    if (indicator === "empsit") {
+      const current = /unemployment rate (?:was unchanged at|held steady at|was|changed little at|(?:rose|increased|fell|declined|edged (?:up|down)) to) (\d+(?:\.\d+)?) percent/i.exec(text);
+      const release = /THE EMPLOYMENT SITUATION\s*[-–]\s*([A-Z]+ \d{4})\b/.exec(text);
+      return {
+        ...event,
+        ...(current && release ? {
+          actual: Number(current[1]),
+          unit: "%",
+          reference_period: `${release[1]} · unemployment rate, seasonally adjusted`,
+        } : {}),
+        release_url: url,
+      };
+    }
     const release = /CONSUMER PRICE INDEX\s*-\s*([A-Z]+ \d{4})\b/.exec(text);
     const current =
       /Consumers \(CPI-U\) (increased|rose|decreased|fell|declined) (\d+(?:\.\d+)?) percent on a seasonally adjusted basis/i.exec(
@@ -301,7 +321,7 @@ async function readCalendar(): Promise<CalendarFeed> {
         supabaseAdmin
           .from("economic_events")
           .select("*")
-          .gte("event_date", start)
+          .gte("event_date", addCalendarDays(start, -65))
           .lte("event_date", end),
         supabaseAdmin.from("economic_calendar_sources").select("source_key,status,last_success_at"),
       ]);
@@ -334,10 +354,24 @@ async function readCalendar(): Promise<CalendarFeed> {
       }
     }),
   );
+  const latest = new Map<string, NonNullable<EventRow["actual"]>>();
   const calendar = results
     .flatMap(({ events }) => events)
-    .filter((event) => event.event_date >= start && event.event_date <= end)
-    .map(toEvent)
+    .sort((a, b) => a.event_date.localeCompare(b.event_date))
+    .map((row) => {
+      const indicator = row.source_key === "bls" ? blsIndicator(row.event_name) : null;
+      if (!indicator) return toEvent(row);
+      const baseline = latest.get(indicator);
+      if (row.actual != null) latest.set(indicator, row.actual);
+      const previous = row.previous ?? baseline;
+      const event = toEvent({ ...row, previous, unit: "%" });
+      return {
+        ...event,
+        forecast: baseline == null ? "" : `${baseline}%`,
+        valueLabel: indicator === "empsit" ? "Unemployment rate" : "CPI change, MoM",
+      };
+    })
+    .filter((event) => event.eventDay >= start && event.eventDay <= end)
     .sort((a, b) => Date.parse(a.date) - Date.parse(b.date) || a.title.localeCompare(b.title));
   const calendarSources = sources.map(({ name, url, currency }, index) => ({
     name,
@@ -379,7 +413,7 @@ export async function syncOfficialCalendar() {
         };
         try {
           const events = (await loadSource(source)).filter(
-            (event) => event.event_date >= addCalendarDays(today, -31),
+            (event) => event.event_date >= addCalendarDays(today, -65),
           );
           if (!events.some((event) => event.event_date >= today)) {
             throw new Error("The official schedule is out of date.");

@@ -8,6 +8,8 @@ export type CalendarEvent = {
   impact: string;
   actual: string;
   previous: string;
+  forecast?: string;
+  valueLabel?: string;
   sourceName: string;
   sourceUrl: string;
   releaseUrl: string | null;
