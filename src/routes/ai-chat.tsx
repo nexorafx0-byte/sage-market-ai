@@ -29,7 +29,7 @@ export const Route = createFileRoute("/ai-chat")({
 type Msg = { role: "user" | "assistant"; content: string };
 
 const SUGGESTIONS = [
-  "What is the outlook for EURUSD this week?",
+  "US CPI actual 0.4%, forecast 0.3%. Is that bearish for EURUSD?",
   "Compare EURUSD and GBPUSD.",
   "Which high-impact news this week can move gold?",
   "Show COT and seasonality for EURUSD.",
@@ -137,7 +137,7 @@ function AiChatPage() {
               }
             }}
             rows={1}
-            placeholder="Ask about a pair, COT or upcoming releases…"
+            placeholder="Ask what CPI means for EURUSD, or enter your own figures…"
             aria-label="Market question"
             maxLength={8000}
             className="flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none"

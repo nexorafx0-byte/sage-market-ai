@@ -2,6 +2,7 @@ import { addCalendarDays, calendarDay, calendarWeek, eventDay } from "./economic
 import { getOfficialCalendar } from "./economic-calendar.server";
 import { instrumentBiasSummary, positioningChange } from "./instrument-bias-summary";
 import { cotCurrencyPanels } from "./instrument-detail";
+import { explainRelease, releaseIndicator } from "./market-chat-release";
 import type { MarketAnalysis } from "./market-types";
 import { fundamentScore, type FundamentRow } from "./mock-data";
 import { buildMarketAnalysisSafe } from "./real-market.server";
@@ -238,6 +239,39 @@ export async function answerMarketChat(messages: readonly Message[]) {
         break;
       }
     }
+  }
+
+  const followup =
+    /\b(konsenzus|consensus|ocakav\w*|forecast|actual|vyslo|bullish|bearish|a co)\b/.test(question);
+  const priorRelease = followup
+    ? users
+        .slice(0, -1)
+        .reverse()
+        .find((user) => releaseIndicator(normalize(user.content)))
+    : undefined;
+  const indicator =
+    releaseIndicator(question) ??
+    (priorRelease ? releaseIndicator(normalize(priorRelease.content)) : null);
+  if (
+    indicator &&
+    (!intent.calendar ||
+      intent.overview ||
+      (/\b(cpi|unemployment|nezamestnan\w*|inflaci\w*)\b/.test(question) &&
+        /\b(vysled\w*|vyslo|actual|rozlust\w*)\b/.test(question)))
+  ) {
+    const priorSubject = priorRelease
+      ? subjects(priorRelease.content)
+      : { symbols: [], currencies: [] };
+    const releaseSubject = {
+      symbols: current.symbols.length ? current.symbols : priorSubject.symbols,
+      currencies: current.currencies.length ? current.currencies : priorSubject.currencies,
+    };
+    const data = await getOfficialCalendar();
+    const context =
+      priorRelease && !releaseIndicator(question)
+        ? `${question} ${normalize(priorRelease.content)}`
+        : question;
+    return explainRelease(indicator, context, releaseSubject, data.calendar, new Date(), sk);
   }
 
   const hasSubject = Boolean(current.symbols.length || current.currencies.length);
