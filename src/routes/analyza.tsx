@@ -133,13 +133,14 @@ function AnalysisPage() {
       if (raw) setCached(JSON.parse(raw));
     } catch {}
   }, []);
-  const { data, isLoading: qLoading, isError } = useQuery({
+  const { data, isLoading: qLoading, isFetching, isError } = useQuery({
     queryKey: ["market-analysis"],
     queryFn: async () => {
       const d = await fetchAnalysis();
       try {
         if (d?.fundament?.length && lastSaved.current !== d.updatedAt) {
           lastSaved.current = d.updatedAt;
+          setCached(d);
           localStorage.setItem("mm-analysis-v2", JSON.stringify(d));
         }
       } catch {}
@@ -150,7 +151,8 @@ function AnalysisPage() {
     refetchOnWindowFocus: false,
   });
 
-  const live = data ?? cached ?? null;
+  const live = data?.fundament?.length ? data : cached;
+  const refreshFailed = isError || Boolean(data && !data.fundament.length);
   const isLoading = qLoading && !cached;
   const allRows = (live?.fundament?.length ? live.fundament : fundamentScore).map((row) => {
     const whole = (value: number) => Math.round(Math.max(-10, Math.min(10, value)));
@@ -183,9 +185,9 @@ function AnalysisPage() {
 
   const statusLine = isLoading
     ? "Loading real data…"
-    : isError || !live
+    : !live
       ? "Data not updated — showing sample values."
-      : `Real data · updated ${new Date(live.updatedAt).toLocaleString("en-US")}`;
+      : `Real data · updated ${new Date(live.updatedAt).toLocaleString("en-GB", { timeZone: "Europe/Bratislava" })}${isFetching ? " · refreshing…" : refreshFailed ? " · showing last saved data" : ""}`;
 
   return (
     <>
@@ -194,12 +196,12 @@ function AnalysisPage() {
         <div className="mb-4 text-xs">
           <p
             className={`flex items-center gap-2 ${
-              isLoading ? "text-muted-foreground" : isError || !live ? "text-destructive" : "text-success"
+              isLoading ? "text-muted-foreground" : refreshFailed || !live ? "text-destructive" : "text-success"
             }`}
           >
             <span
               className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
-                isLoading ? "bg-muted-foreground" : isError || !live ? "bg-destructive" : "bg-success"
+                isLoading ? "bg-muted-foreground" : refreshFailed || !live ? "bg-destructive" : "bg-success"
               } animate-pulse`}
             />
             Macro data · {statusLine}

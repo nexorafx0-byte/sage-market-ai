@@ -400,7 +400,7 @@ function mkRow(
 /* ------------------------------------------------------------------ */
 
 let cache: { at: number; data: MarketAnalysis } | null = null;
-const TTL = 1000 * 60 * 60 * 6;
+const TTL = 15 * 60_000;
 
 /** Never throws — on failure returns an empty analysis with a warning. */
 export async function buildMarketAnalysisSafe(): Promise<MarketAnalysis> {
@@ -449,21 +449,30 @@ async function buildFresh(): Promise<MarketAnalysis> {
     ...Object.values(CRYPTO_COT),
   ].filter((v, i, a) => a.indexOf(v) === i);
 
-  const [cot, rates, fredCpi, cpi, gdpG] = await Promise.all([
+  const [
+    cot, rates, fredCpi, cpi, gdpG, spxMonthly, eurBars, jpyBars, gbpBars, enrichment,
+  ] = await Promise.all([
     fetchCot(codes),
     fetchPolicyRates(),
     fetchFredCpi(),
     fetchWorldBank("FP.CPI.TOTL.ZG"),
     fetchWorldBank("NY.GDP.MKTP.KD.ZG"),
-  ]);
-  const [spxMonthly, eurBars, jpyBars, gbpBars] = await Promise.all([
+
     fetchBars("SP500", 11, "1mo"),
     fetchBars("DEXUSEU", 0.5, "1d"),
     fetchBars("DEXJPUS", 0.5, "1d"),
     fetchBars("DEXUSUK", 0.5, "1d"),
+    loadFactorInputs().catch((error: unknown) => {
+      console.error("Could not load extended macro inputs", error);
+      return null;
+    }),
   ]);
 
 
+  if (!cot.size && !Object.keys(rates).length && !fredCpi &&
+      !Object.keys(cpi).length && !Object.keys(gdpG).length) {
+    throw new Error("Core macro sources unavailable.");
+  }
   const warnings: string[] = [];
   if (cot.size === 0) warnings.push("Could not load CFTC COT data.");
   if (Object.keys(rates).length === 0) warnings.push("Could not load FRED policy rates.");
@@ -664,11 +673,8 @@ async function buildFresh(): Promise<MarketAnalysis> {
 
   // ---- Extended factors (OECD, FRED, CFTC retail) ----
   try {
-    await enrichFactors(fundament, details, cot, {
-      rate: rateOf,
-      infl: (c) => num(inflOf(c)?.v),
-      gdp: (c) => num(gdpOf(c)?.v),
-    });
+    if (!enrichment) throw new Error("Extended macro inputs unavailable.");
+    enrichFactors(fundament, details, cot, enrichment);
   } catch (e) {
     console.error("enrichFactors failed", e);
     warnings.push("Some extended factors (OECD / trend) could not be loaded.");
@@ -814,28 +820,31 @@ async function batched<T, R>(items: T[], size: number, fn: (t: T) => Promise<R>)
   return out;
 }
 
-async function enrichFactors(
-  fundament: FundamentRow[],
-  details: Record<string, InstrumentDetailReal>,
-  cot: Map<string, CotRow[]>,
-  base: { rate: (c: Ccy) => number | undefined; infl: (c: Ccy) => number | null; gdp: (c: Ccy) => number | null },
-) {
-  const [cli, une, kei] = await Promise.all([
+async function loadFactorInputs() {
+  const ccyList = Object.keys(CCY_FRED) as Exclude<Ccy, "USD">[];
+  const nonFxNames = Object.keys(NONFX_FRED);
+  const [cli, une, kei, ccyStats, nfStats] = await Promise.all([
     fetchOecd(`OECD.SDD.STES,DSD_STES@DF_CLI,4.1/${OECD_AREAS}.M.BCICP+CCICP.......?lastNObservations=4`),
     fetchOecd(`OECD.SDD.TPS,DSD_LFS@DF_IALFS_UNE_M,1.0/${OECD_AREAS}..._Z.Y._T.Y_GE15..M?lastNObservations=4`),
     fetchOecd(`OECD.SDD.STES,DSD_KEI@DF_KEI,/${OECD_AREAS}.M.TOVM.GR..Y.GY?lastNObservations=2`),
+    batched(ccyList, 4, (c) => priceStats(CCY_FRED[c][0], CCY_FRED[c][1])),
+    batched(nonFxNames, 4, (n) => priceStats(NONFX_FRED[n])),
   ]);
+  return { cli, une, kei, ccyList, nonFxNames, ccyStats, nfStats };
+}
+
+function enrichFactors(
+  fundament: FundamentRow[],
+  details: Record<string, InstrumentDetailReal>,
+  cot: Map<string, CotRow[]>,
+  { cli, une, kei, ccyList, nonFxNames, ccyStats, nfStats }: Awaited<ReturnType<typeof loadFactorInputs>>,
+) {
   const bci = seriesBy(cli, "BCICP");
   const cci = seriesBy(cli, "CCICP");
   const unemp = seriesBy(une);
   const retail = seriesBy(kei);
-
-  const ccyList = Object.keys(CCY_FRED) as Exclude<Ccy, "USD">[];
-  const ccyStats = await batched(ccyList, 4, (c) => priceStats(CCY_FRED[c][0], CCY_FRED[c][1]));
   const px: Partial<Record<Ccy, PriceStats>> = { USD: { trend: 0, season: 0, years: 10 } };
   ccyList.forEach((c, i) => { if (ccyStats[i]) px[c] = ccyStats[i]!; });
-  const nonFxNames = Object.keys(NONFX_FRED);
-  const nfStats = await batched(nonFxNames, 4, (n) => priceStats(NONFX_FRED[n]));
   const pxNon: Record<string, PriceStats> = {};
   nonFxNames.forEach((n, i) => { if (nfStats[i]) pxNon[n] = nfStats[i]!; });
 
