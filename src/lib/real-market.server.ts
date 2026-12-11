@@ -268,16 +268,16 @@ async function fetchWorldBank(indicator: string): Promise<Record<string, { v: nu
   const out: Record<string, { v: number; year: string }> = {};
   const isos = Object.values(CCY).map((c) => c.wb);
 
-  for (const iso of isos) {
+  const results = await Promise.all(isos.map(async (iso) => {
     const url = `https://api.worldbank.org/v2/country/${iso}/indicator/${indicator}?format=json&per_page=10&mrv=4`;
-    let data = await getJson<any[]>(url);
-    if (!Array.isArray(data) || !Array.isArray(data[1])) data = await getJson<any[]>(url);
-    if (!Array.isArray(data) || !Array.isArray(data[1])) continue;
-    for (const row of data[1]) {
+    const data = await getJson<[unknown, { value: number | null; date: string }[]]>(url);
+    return { iso, rows: Array.isArray(data?.[1]) ? data[1] : [] };
+  }));
+  for (const { iso, rows } of results) {
+    for (const row of rows) {
       if (row.value == null) continue;
       const existing = out[iso];
-      if (!existing || row.date > existing.year)
-        out[iso] = { v: row.value as number, year: row.date };
+      if (!existing || row.date > existing.year) out[iso] = { v: row.value, year: row.date };
     }
   }
   return out;
@@ -302,9 +302,15 @@ async function fetchFredCpi(): Promise<{ v: number; date: string } | null> {
 type Bar = { t: number; o: number; h: number; l: number; c: number };
 
 /** Builds bars from FRED closes. interval "1d" = daily, "1mo" = month-end closes. */
-async function fetchBars(id: string, years: number, interval: "1d" | "1mo", invert = false): Promise<Bar[]> {
-  const start = new Date(Date.now() - years * 365.25 * 86400000).toISOString().slice(0, 10);
-  let obs = await fetchFredSeries(id, start);
+type PriceSeries = (id: string) => Promise<FredObs[]>;
+
+function yearsAgo(years: number, now: number) {
+  return new Date(now - years * 365.25 * 86400000).toISOString().slice(0, 10);
+}
+
+async function fetchBars(series: PriceSeries, now: number, id: string, years: number, interval: "1d" | "1mo", invert = false): Promise<Bar[]> {
+  const start = yearsAgo(years, now);
+  let obs = (await series(id)).filter(({ date }) => date >= start);
   if (invert) obs = obs.map((o) => ({ date: o.date, v: 1 / o.v }));
   if (interval === "1mo") {
     const byMonth = new Map<string, FredObs>();
@@ -443,6 +449,17 @@ export async function buildMarketAnalysis(): Promise<MarketAnalysis> {
 const CRYPTO_COT = { ETHUSD: "146021", SOLUSD: "177741" } as const;
 
 async function buildFresh(): Promise<MarketAnalysis> {
+  const now = Date.now();
+  const prices = new Map<string, Promise<FredObs[]>>();
+  const longHistoryStart = yearsAgo(10, now);
+  const series: PriceSeries = (id) => {
+    const pending = prices.get(id);
+    if (pending) return pending;
+    const start = id === "SP500" ? yearsAgo(11, now) : longHistoryStart;
+    const request = fetchFredSeries(id, start);
+    prices.set(id, request);
+    return request;
+  };
   const codes = [
     ...Object.values(CCY).map((c) => c.cot),
     ...NON_FX.map((n) => n.cot),
@@ -458,11 +475,11 @@ async function buildFresh(): Promise<MarketAnalysis> {
     fetchWorldBank("FP.CPI.TOTL.ZG"),
     fetchWorldBank("NY.GDP.MKTP.KD.ZG"),
 
-    fetchBars("SP500", 11, "1mo"),
-    fetchBars("DEXUSEU", 0.5, "1d"),
-    fetchBars("DEXJPUS", 0.5, "1d"),
-    fetchBars("DEXUSUK", 0.5, "1d"),
-    loadFactorInputs().catch((error: unknown) => {
+    fetchBars(series, now, "SP500", 11, "1mo"),
+    fetchBars(series, now, "DEXUSEU", 0.5, "1d"),
+    fetchBars(series, now, "DEXJPUS", 0.5, "1d"),
+    fetchBars(series, now, "DEXUSUK", 0.5, "1d"),
+    loadFactorInputs(series, now).catch((error: unknown) => {
       console.error("Could not load extended macro inputs", error);
       return null;
     }),
@@ -783,8 +800,8 @@ function seriesBy(obs: OecdObs[], measure?: string) {
 
 type PriceStats = { trend: number; season: number; years: number };
 
-async function priceStats(symbol: string, invert = false): Promise<PriceStats | null> {
-  const bars = await fetchBars(symbol, 10, "1mo", invert);
+async function priceStats(series: PriceSeries, now: number, symbol: string, invert = false): Promise<PriceStats | null> {
+  const bars = await fetchBars(series, now, symbol, 10, "1mo", invert);
   if (bars.length < 24) return null;
   const closes = bars.map((b) => b.c);
   const last = closes[closes.length - 1];
@@ -814,21 +831,15 @@ const NONFX_FRED: Record<string, string> = {
   "US_DXY (Dollar index)": "DTWEXBGS",
 };
 
-async function batched<T, R>(items: T[], size: number, fn: (t: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = [];
-  for (let i = 0; i < items.length; i += size) out.push(...(await Promise.all(items.slice(i, i + size).map(fn))));
-  return out;
-}
-
-async function loadFactorInputs() {
+async function loadFactorInputs(series: PriceSeries, now: number) {
   const ccyList = Object.keys(CCY_FRED) as Exclude<Ccy, "USD">[];
   const nonFxNames = Object.keys(NONFX_FRED);
   const [cli, une, kei, ccyStats, nfStats] = await Promise.all([
     fetchOecd(`OECD.SDD.STES,DSD_STES@DF_CLI,4.1/${OECD_AREAS}.M.BCICP+CCICP.......?lastNObservations=4`),
     fetchOecd(`OECD.SDD.TPS,DSD_LFS@DF_IALFS_UNE_M,1.0/${OECD_AREAS}..._Z.Y._T.Y_GE15..M?lastNObservations=4`),
     fetchOecd(`OECD.SDD.STES,DSD_KEI@DF_KEI,/${OECD_AREAS}.M.TOVM.GR..Y.GY?lastNObservations=2`),
-    batched(ccyList, 4, (c) => priceStats(CCY_FRED[c][0], CCY_FRED[c][1])),
-    batched(nonFxNames, 4, (n) => priceStats(NONFX_FRED[n])),
+    Promise.all(ccyList.map((c) => priceStats(series, now, CCY_FRED[c][0], CCY_FRED[c][1]))),
+    Promise.all(nonFxNames.map((n) => priceStats(series, now, NONFX_FRED[n]))),
   ]);
   return { cli, une, kei, ccyList, nonFxNames, ccyStats, nfStats };
 }
