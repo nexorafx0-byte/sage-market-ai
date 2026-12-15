@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { Check, LockKeyhole } from "lucide-react";
+import { useState } from "react";
+import { Check, LockKeyhole, TicketPercent } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePlan } from "@/components/paid-tool";
 import { ECB_RATES_URL } from "@/lib/reference-charts";
@@ -39,8 +40,41 @@ const plans = [
 
 export function PricingPlans() {
   const plan = usePlan();
+  const [code, setCode] = useState("");
+  const discount = code.trim();
   return (
     <div className="@container min-w-0">
+      <div className="mb-5 flex flex-col gap-3 rounded-xl border bg-card/60 p-4 @min-[40rem]:flex-row @min-[40rem]:items-center @min-[40rem]:justify-between">
+        <div>
+          <label htmlFor="discount-code" className="flex items-center gap-2 text-sm font-semibold">
+            <TicketPercent aria-hidden className="size-4 text-primary" />
+            Discount code <span className="font-normal text-muted-foreground">(optional)</span>
+          </label>
+          <p id="discount-hint" className="mt-1 text-xs text-muted-foreground" aria-live="polite">
+            {discount
+              ? "Code included in your paid plan inquiry. Prices stay unchanged until we verify it."
+              : "Enter a code to include it in your email about a paid plan."}
+          </p>
+        </div>
+        <div className="flex min-w-0 items-center gap-2">
+          <input
+            id="discount-code"
+            aria-describedby="discount-hint"
+            className="h-10 min-w-0 flex-1 rounded-lg border bg-background px-3 text-sm focus-visible:outline-primary"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            maxLength={64}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="Enter code"
+          />
+          {code && (
+            <Button type="button" variant="outline" onClick={() => setCode("")}>
+              Clear
+            </Button>
+          )}
+        </div>
+      </div>
       <div className="grid gap-4 @min-[32rem]:grid-cols-2 @min-[65rem]:grid-cols-4">
         {plans.map(({ name, price, period, note }) => {
           const free = name === "Free",
@@ -98,7 +132,13 @@ export function PricingPlans() {
                   <a
                     href={
                       "mailto:nexorafx0@gmail.com?subject=" +
-                      encodeURIComponent("MARKETMIND – " + name + " plan")
+                      encodeURIComponent("MARKETMIND – " + name + " plan") +
+                      (discount
+                        ? "&body=" +
+                          encodeURIComponent(
+                            "Please verify my discount code for the " + name + " plan: " + discount,
+                          )
+                        : "")
                     }
                   >
                     Ask about {name}
