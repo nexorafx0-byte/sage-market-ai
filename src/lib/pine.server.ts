@@ -28,6 +28,7 @@ export async function handlePine(request: Request) {
   } = await db.auth.getUser(token);
   if (!user) return fail("Sign in again.", 401);
   const pro = hasProPineAccess(user.app_metadata.plan);
+  if (!pro) return fail("AI Indicator Builder requires a paid plan.", 403);
   const unavailable = () =>
     fail("Indicator storage is unavailable. Keep a copy of your code.", 503);
   if (action === "Mine" || action === "Community") {
@@ -53,8 +54,6 @@ export async function handlePine(request: Request) {
   const save = action === "Save";
   if (action !== "Create" && !code) return fail("Paste Pine code first.");
   if (save ? !title : !prompt) return fail("Enter a name or instructions.");
-  if (!save && !pro && (strategy || advanced))
-    return fail("Strategy generation and advanced alerts require PRO.", 403);
   const apiKey = process.env["LOVABLE_API_KEY"];
   if (!save && !apiKey) return fail("AI is not configured.", 503);
   const cap = pineMonthlyCap(action, pro);
@@ -68,7 +67,7 @@ export async function handlePine(request: Request) {
   if (error) return unavailable();
   if (!data)
     return fail(
-      save ? "Free library full. Delete a script first." : "Monthly limit reached for " + action,
+      save ? "Could not save this script." : "Monthly limit reached for " + action,
       429,
     );
   if (save) return Response.json({ ok: true });
@@ -103,8 +102,7 @@ export async function handlePine(request: Request) {
       result.finishReason !== "stop" ||
       output.length > 24000 ||
       !output.startsWith("//@version=6") ||
-      !(strategy ? /^strategy\s*\(/m : /^indicator\s*\(/m).test(output) ||
-      (!pro && /\b(strategy|alert)\s*\(/.test(output))
+      !(strategy ? /^strategy\s*\(/m : /^indicator\s*\(/m).test(output)
     )
       throw Error();
     return Response.json({ code: output });

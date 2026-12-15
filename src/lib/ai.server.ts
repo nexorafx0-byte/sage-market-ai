@@ -1,3 +1,4 @@
+import { hasPaidAccess } from "./paid-access.server";
 import { createOpenAI } from "@ai-sdk/openai";
 import { streamText, type ModelMessage } from "ai";
 import { z } from "zod";
@@ -71,6 +72,9 @@ export async function handleAi(request: Request): Promise<Response> {
   }
 
   if (body.mode === "chat") {
+    const token = request.headers.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
+    if (!token) return json(401, "Please sign in.");
+    if (!(await hasPaidAccess(token))) return json(403, "AI chat requires a paid plan.");
     if (!body.messages.some((message) => message.role === "user" && message.content.trim())) {
       return json(400, "Empty conversation.");
     }

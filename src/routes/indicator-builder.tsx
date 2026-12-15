@@ -1,10 +1,11 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { PaidTool } from "@/components/paid-tool";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { PageHeader } from "@/components/page-shell";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/indicator-builder")({
-  component: Builder,
+  component: () => <PaidTool title="AI Indicator Builder"><Builder /></PaidTool>,
   head: () => ({
     meta: [
       { title: "AI Indicator Builder — MARKETMIND" },
@@ -90,11 +91,7 @@ function Builder() {
       <PageHeader
         title="AI Indicator Builder"
         subtitle="TradingView  /  Pine Script v6"
-        actions={
-          <Link className="text-sm text-primary" to="/auth">
-            Sign in
-          </Link>
-        }
+
       />
       <fieldset disabled={busy} className="min-w-0 space-y-5 p-4 sm:p-6">
         <div className="flex flex-wrap gap-2">
@@ -174,7 +171,7 @@ function Builder() {
                 {action} Pine Script
               </Button>
               <p className="text-xs leading-5 text-muted-foreground">
-                Free per month · 2 creations, 3 edits and 3 fixes. Save 2 scripts. Each AI attempt
+                Monthly limits · 50 creations, 100 edits and 100 fixes. Unlimited saved scripts. Each AI attempt
                 uses one request. Edits and fixes send the editor code to AI.
               </p>
             </section>

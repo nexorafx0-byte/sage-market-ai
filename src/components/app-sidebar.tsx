@@ -1,6 +1,8 @@
+import { paidTools, usePlan } from "@/components/paid-tool";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Brain,
+  LockKeyhole,
   CodeXml,
   BookOpen,
   ListChecks,
@@ -48,6 +50,7 @@ export const workspaceGroups = [
 ] as const;
 
 export function AppSidebar() {
+  const plan = usePlan();
   const pathname = useRouterState({ select: (r) => r.location.pathname.replace(/\/$/, "") });
 
   const renderItems = (items: typeof analysisItems) => (
@@ -68,6 +71,9 @@ export function AppSidebar() {
             >
               <item.icon className="size-4 shrink-0" />
               <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
+              {plan !== "paid" && plan !== "loading" && paidTools.has(item.url) && (
+                <LockKeyhole aria-label="Paid plan required" className="ml-auto size-3.5 text-muted-foreground group-data-[collapsible=icon]:hidden" />
+              )}
             </Link>
           </SidebarMenuButton>
         </SidebarMenuItem>

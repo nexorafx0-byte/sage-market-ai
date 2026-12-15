@@ -1,3 +1,4 @@
+import { PaidTool } from "@/components/paid-tool";
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/ai-chat")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: AiChatPage,
+  component: () => <PaidTool title="AI chat"><AiChatPage /></PaidTool>,
 });
 
 type Msg = { role: "user" | "assistant"; content: string };

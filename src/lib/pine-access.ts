@@ -7,7 +7,7 @@ export function hasProPineAccess(plan: unknown): boolean {
 }
 
 export function pineMonthlyCap(action: PineMeteredAction, pro: boolean): number {
-  if (action === "Save") return pro ? 0 : 2;
-  if (action === "Create") return pro ? 50 : 2;
-  return pro ? 100 : 3;
+  if (!pro) return 0;
+  if (action === "Save") return 0;
+  return action === "Create" ? 50 : 100;
 }
