@@ -1,8 +1,7 @@
-import { ECB_RATES_URL } from "@/lib/reference-charts";
+import { PricingPlans } from "@/components/pricing-plans";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
-  CheckCircle2,
   ArrowRight,
   ArrowUpRight,
   ChartNoAxesCombined,
@@ -38,41 +37,6 @@ export const Route = createFileRoute("/")({
   }),
   component: Landing,
 });
-
-const plans = [
-  {
-    name: "Free",
-    price: "0",
-    period: "first month",
-    items: ["AI macro analysis", "Currency Strength", "Fundamental Score", "News calendar"],
-  },
-  {
-    name: "Monthly",
-    price: "39",
-    period: "month",
-    highlight: true,
-    items: [
-      "Everything in Free",
-      "COT & seasonality",
-      "Supply & Demand",
-      "Journal & trading plan",
-      "Risk manager",
-      "Daily & Weekly Bias",
-    ],
-  },
-  {
-    name: "Yearly",
-    price: "429",
-    period: "year · save 39 €",
-    items: ["Everything in Monthly", "Real-time AI alerts", "Mobile app", "Priority support"],
-  },
-  {
-    name: "Lifetime",
-    price: "1,997",
-    period: "one-time payment",
-    items: ["Everything in Yearly", "Lifetime access"],
-  },
-];
 
 const keyTools = [
   {
@@ -220,58 +184,10 @@ function Landing() {
       <HomepageWorkflow />
 
       <section id="cennik" className="border-t border-border bg-card/30 py-20">
-        <div className="mx-auto max-w-5xl px-6">
-          <h2 className="text-center font-display text-3xl font-bold tracking-tight sm:text-4xl">
-            Pricing
-          </h2>
-          <p className="mt-2 text-center text-sm text-muted-foreground">
-            Compare plans. Listed features do not imply automatic trading or guaranteed outcomes.
-          </p>
-          <p className="px-6 text-center text-xs text-muted-foreground">
-            Chart reference rates are available free of charge from the{" "}
-            <a href={ECB_RATES_URL} target="_blank" rel="noreferrer" className="underline">
-              European Central Bank
-            </a>
-            .
-          </p>
-          <div className="stagger-children mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {plans.map((p) => (
-              <div
-                key={p.name}
-                className={`card-luxe rounded-xl border bg-card p-6 shadow-[var(--shadow-card)] ${
-                  p.highlight ? "border-primary ring-1 ring-primary/40" : "border-border"
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold">{p.name}</h3>
-                  {p.highlight && (
-                    <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary">
-                      Most popular
-                    </span>
-                  )}
-                </div>
-                <div className="mt-4 font-mono text-3xl font-bold">
-                  {p.price} €
-                  <span className="text-sm font-normal text-muted-foreground"> {p.name === "Lifetime" ? p.period : `/${p.period}`}</span>
-                </div>
-                <ul className="mt-5 space-y-2 text-sm text-muted-foreground">
-                  {p.items.map((i) => (
-                    <li key={i} className="flex items-start gap-2">
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                      {i}
-                    </li>
-                  ))}
-                </ul>
-                <Button
-                  className="mt-6 w-full"
-                  variant={p.highlight ? "default" : "outline"}
-                  onClick={() => navigate({ to: "/auth" })}
-                >
-                  Choose {p.name}
-                </Button>
-              </div>
-            ))}
-          </div>
+        <div className="mx-auto max-w-7xl px-6">
+          <h2 className="text-center font-display text-3xl font-bold tracking-tight sm:text-4xl">Pricing</h2>
+          <p className="mb-8 mt-2 text-center text-sm text-muted-foreground">Start free. All three paid plans include the same tools.</p>
+          <PricingPlans />
         </div>
       </section>
 
