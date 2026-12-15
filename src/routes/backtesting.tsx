@@ -1,3 +1,4 @@
+import { PaidTool } from "@/components/paid-tool";
 import { createFileRoute } from "@tanstack/react-router";
 
 import BacktestingLab from "@/components/backtesting-lab";
@@ -13,5 +14,5 @@ export const Route = createFileRoute("/backtesting")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: BacktestingLab,
+  component: () => <PaidTool title="Backtesting Lab"><BacktestingLab /></PaidTool>,
 });

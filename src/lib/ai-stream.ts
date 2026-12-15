@@ -1,11 +1,17 @@
+import { supabase } from "@/integrations/supabase/client";
 export async function streamAi(
   body: unknown,
   onText: (full: string) => void,
   signal?: AbortSignal,
 ): Promise<string> {
+  const headers = new Headers({ "content-type": "application/json" });
+  if ((body as {mode?: string})?.mode === "chat") {
+    const token = (await supabase.auth.getSession()).data.session?.access_token;
+    if (token) headers.set("authorization", "Bearer " + token);
+  }
   const res = await fetch("/api/ai", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers,
     body: JSON.stringify(body),
     signal,
   });

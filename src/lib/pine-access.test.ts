@@ -15,11 +15,11 @@ describe("Pine plan mapping", () => {
     }
   });
 
-  it("keeps the free monthly creation, edit, fix and two-script limits", () => {
-    expect(pineMonthlyCap("Create", false)).toBe(2);
-    expect(pineMonthlyCap("Edit", false)).toBe(3);
-    expect(pineMonthlyCap("Fix", false)).toBe(3);
-    expect(pineMonthlyCap("Save", false)).toBe(2);
+  it("disables free indicator generation and edits", () => {
+    expect(pineMonthlyCap("Create", false)).toBe(0);
+    expect(pineMonthlyCap("Edit", false)).toBe(0);
+    expect(pineMonthlyCap("Fix", false)).toBe(0);
+    expect(pineMonthlyCap("Save", false)).toBe(0);
   });
 
   it("keeps paid generation limits and unlimited saved scripts", () => {
