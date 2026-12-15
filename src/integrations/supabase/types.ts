@@ -343,6 +343,56 @@ export type Database = {
           },
         ]
       }
+      pine_scripts: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          owner: string
+          shared: boolean
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          owner: string
+          shared?: boolean
+          title: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          owner?: string
+          shared?: boolean
+          title?: string
+        }
+        Relationships: []
+      }
+      pine_usage: {
+        Row: {
+          action: string
+          owner: string
+          period: string
+          used: number
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          owner: string
+          period: string
+          used: number
+        }
+        Update: {
+          action?: string
+          owner?: string
+          period?: string
+          used?: number
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string
@@ -449,6 +499,16 @@ export type Database = {
       claim_ai_bias: { Args: Record<PropertyKey, never>; Returns: boolean }
       claim_economic_calendar_sync: {
         Args: { p_token: string }
+        Returns: boolean
+      }
+      pine_claim: {
+        Args: {
+          cap: number
+          label: string
+          op: string
+          script: string
+          uid: string
+        }
         Returns: boolean
       }
       replace_economic_calendar_schedule: {

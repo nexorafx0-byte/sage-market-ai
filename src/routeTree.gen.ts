@@ -11,20 +11,20 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AiChatRouteImport } from './routes/ai-chat'
-import { Route as IndicatorBuilderRouteImport } from './routes/indicator-builder'
 import { Route as AnalyzaRouteImport } from './routes/analyza'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BacktestingRouteImport } from './routes/backtesting'
 import { Route as CennikRouteImport } from './routes/cennik'
 import { Route as ChecklistRouteImport } from './routes/checklist'
 import { Route as GrafyRouteImport } from './routes/grafy'
+import { Route as IndicatorBuilderRouteImport } from './routes/indicator-builder'
 import { Route as JournalRouteImport } from './routes/journal'
 import { Route as NewsRouteImport } from './routes/news'
 import { Route as RiskRouteImport } from './routes/risk'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as ApiAiRouteImport } from './routes/api/ai'
-import { Route as ApiPineRouteImport } from './routes/api/pine'
 import { Route as ApiEconomicCalendarSyncRouteImport } from './routes/api/economic-calendar-sync'
+import { Route as ApiPineRouteImport } from './routes/api/pine'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,11 +34,6 @@ const IndexRoute = IndexRouteImport.update({
 const AiChatRoute = AiChatRouteImport.update({
   id: '/ai-chat',
   path: '/ai-chat',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const IndicatorBuilderRoute = IndicatorBuilderRouteImport.update({
-  id: '/indicator-builder',
-  path: '/indicator-builder',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AnalyzaRoute = AnalyzaRouteImport.update({
@@ -71,6 +66,11 @@ const GrafyRoute = GrafyRouteImport.update({
   path: '/grafy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const IndicatorBuilderRoute = IndicatorBuilderRouteImport.update({
+  id: '/indicator-builder',
+  path: '/indicator-builder',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const JournalRoute = JournalRouteImport.update({
   id: '/journal',
   path: '/journal',
@@ -96,146 +96,146 @@ const ApiAiRoute = ApiAiRouteImport.update({
   path: '/api/ai',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPineRoute = ApiPineRouteImport.update({
-  id: '/api/pine',
-  path: '/api/pine',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiEconomicCalendarSyncRoute = ApiEconomicCalendarSyncRouteImport.update({
   id: '/api/economic-calendar-sync',
   path: '/api/economic-calendar-sync',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPineRoute = ApiPineRouteImport.update({
+  id: '/api/pine',
+  path: '/api/pine',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
-  '/indicator-builder': typeof IndicatorBuilderRoute
   '/analyza': typeof AnalyzaRoute
   '/auth': typeof AuthRoute
   '/backtesting': typeof BacktestingRoute
   '/cennik': typeof CennikRoute
   '/checklist': typeof ChecklistRoute
   '/grafy': typeof GrafyRoute
+  '/indicator-builder': typeof IndicatorBuilderRoute
   '/journal': typeof JournalRoute
   '/news': typeof NewsRoute
   '/risk': typeof RiskRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/ai': typeof ApiAiRoute
-  '/api/pine': typeof ApiPineRoute
   '/api/economic-calendar-sync': typeof ApiEconomicCalendarSyncRoute
+  '/api/pine': typeof ApiPineRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
-  '/indicator-builder': typeof IndicatorBuilderRoute
   '/analyza': typeof AnalyzaRoute
   '/auth': typeof AuthRoute
   '/backtesting': typeof BacktestingRoute
   '/cennik': typeof CennikRoute
   '/checklist': typeof ChecklistRoute
   '/grafy': typeof GrafyRoute
+  '/indicator-builder': typeof IndicatorBuilderRoute
   '/journal': typeof JournalRoute
   '/news': typeof NewsRoute
   '/risk': typeof RiskRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/ai': typeof ApiAiRoute
-  '/api/pine': typeof ApiPineRoute
   '/api/economic-calendar-sync': typeof ApiEconomicCalendarSyncRoute
+  '/api/pine': typeof ApiPineRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
-  '/indicator-builder': typeof IndicatorBuilderRoute
   '/analyza': typeof AnalyzaRoute
   '/auth': typeof AuthRoute
   '/backtesting': typeof BacktestingRoute
   '/cennik': typeof CennikRoute
   '/checklist': typeof ChecklistRoute
   '/grafy': typeof GrafyRoute
+  '/indicator-builder': typeof IndicatorBuilderRoute
   '/journal': typeof JournalRoute
   '/news': typeof NewsRoute
   '/risk': typeof RiskRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/ai': typeof ApiAiRoute
-  '/api/pine': typeof ApiPineRoute
   '/api/economic-calendar-sync': typeof ApiEconomicCalendarSyncRoute
+  '/api/pine': typeof ApiPineRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/ai-chat'
-    | '/indicator-builder'
     | '/analyza'
     | '/auth'
     | '/backtesting'
     | '/cennik'
     | '/checklist'
     | '/grafy'
+    | '/indicator-builder'
     | '/journal'
     | '/news'
     | '/risk'
     | '/sitemap.xml'
     | '/api/ai'
-    | '/api/pine'
     | '/api/economic-calendar-sync'
+    | '/api/pine'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/ai-chat'
-    | '/indicator-builder'
     | '/analyza'
     | '/auth'
     | '/backtesting'
     | '/cennik'
     | '/checklist'
     | '/grafy'
+    | '/indicator-builder'
     | '/journal'
     | '/news'
     | '/risk'
     | '/sitemap.xml'
     | '/api/ai'
-    | '/api/pine'
     | '/api/economic-calendar-sync'
+    | '/api/pine'
   id:
     | '__root__'
     | '/'
     | '/ai-chat'
-    | '/indicator-builder'
     | '/analyza'
     | '/auth'
     | '/backtesting'
     | '/cennik'
     | '/checklist'
     | '/grafy'
+    | '/indicator-builder'
     | '/journal'
     | '/news'
     | '/risk'
     | '/sitemap.xml'
     | '/api/ai'
-    | '/api/pine'
     | '/api/economic-calendar-sync'
+    | '/api/pine'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AiChatRoute: typeof AiChatRoute
-  IndicatorBuilderRoute: typeof IndicatorBuilderRoute
   AnalyzaRoute: typeof AnalyzaRoute
   AuthRoute: typeof AuthRoute
   BacktestingRoute: typeof BacktestingRoute
   CennikRoute: typeof CennikRoute
   ChecklistRoute: typeof ChecklistRoute
   GrafyRoute: typeof GrafyRoute
+  IndicatorBuilderRoute: typeof IndicatorBuilderRoute
   JournalRoute: typeof JournalRoute
   NewsRoute: typeof NewsRoute
   RiskRoute: typeof RiskRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ApiAiRoute: typeof ApiAiRoute
-  ApiPineRoute: typeof ApiPineRoute
   ApiEconomicCalendarSyncRoute: typeof ApiEconomicCalendarSyncRoute
+  ApiPineRoute: typeof ApiPineRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -252,13 +252,6 @@ declare module '@tanstack/react-router' {
       path: '/ai-chat'
       fullPath: '/ai-chat'
       preLoaderRoute: typeof AiChatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/indicator-builder': {
-      id: '/indicator-builder'
-      path: '/indicator-builder'
-      fullPath: '/indicator-builder'
-      preLoaderRoute: typeof IndicatorBuilderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/analyza': {
@@ -303,6 +296,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GrafyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/indicator-builder': {
+      id: '/indicator-builder'
+      path: '/indicator-builder'
+      fullPath: '/indicator-builder'
+      preLoaderRoute: typeof IndicatorBuilderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/journal': {
       id: '/journal'
       path: '/journal'
@@ -338,18 +338,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAiRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/pine': {
-      id: '/api/pine'
-      path: '/api/pine'
-      fullPath: '/api/pine'
-      preLoaderRoute: typeof ApiPineRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/economic-calendar-sync': {
       id: '/api/economic-calendar-sync'
       path: '/api/economic-calendar-sync'
       fullPath: '/api/economic-calendar-sync'
       preLoaderRoute: typeof ApiEconomicCalendarSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/pine': {
+      id: '/api/pine'
+      path: '/api/pine'
+      fullPath: '/api/pine'
+      preLoaderRoute: typeof ApiPineRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -358,20 +358,20 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AiChatRoute: AiChatRoute,
-  IndicatorBuilderRoute: IndicatorBuilderRoute,
   AnalyzaRoute: AnalyzaRoute,
   AuthRoute: AuthRoute,
   BacktestingRoute: BacktestingRoute,
   CennikRoute: CennikRoute,
   ChecklistRoute: ChecklistRoute,
   GrafyRoute: GrafyRoute,
+  IndicatorBuilderRoute: IndicatorBuilderRoute,
   JournalRoute: JournalRoute,
   NewsRoute: NewsRoute,
   RiskRoute: RiskRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   ApiAiRoute: ApiAiRoute,
-  ApiPineRoute: ApiPineRoute,
   ApiEconomicCalendarSyncRoute: ApiEconomicCalendarSyncRoute,
+  ApiPineRoute: ApiPineRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

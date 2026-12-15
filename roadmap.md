@@ -1,3 +1,9 @@
+# Indicator Builder repair
+- [ ] Diagnose and fix the current-main build, including PR #4
+- [ ] Apply the pending Pine migration without changing data access
+- [ ] Verify the standalone builder, pine_claim, AI generation, library and plan mapping
+- [ ] Report any exact remaining errors; do not publish or change billing
+
 # Daily & weekly AI bias
 - [x] AI generation, saved results, 10-min limit
 - [x] Bias tab
