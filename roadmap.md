@@ -1,3 +1,10 @@
+# PR #5 private-preview activation
+- [ ] Confirm merged PR #5 and diagnose the unsuccessful-build status
+- [ ] Apply the pending paid-backtests migration only if missing, preserving rows and ownership
+- [ ] Verify server permissions and isolated Free/paid daily analysis limits
+- [ ] Verify Free paid-tool blocks and access to Journal, Risk manager, Charts, News and Trade Checklist
+- [ ] Fix only blockers, report actual results, and make no publish, billing or real-plan changes
+
 # Indicator Builder repair
 - [x] Diagnose current main including PR #4; build OK after the Pine migration and plan-rule regression coverage
 - [x] Apply the pending Pine migration without changing data access
