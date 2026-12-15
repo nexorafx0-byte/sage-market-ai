@@ -4,6 +4,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { generateText } from "ai";
 import { z } from "zod";
 import { createLovableAiGatewayRunIdFetch, getLovableAiGatewayRunId } from "./ai/run-id.server";
+import { hasProPineAccess, pineMonthlyCap } from "./pine-access";
 
 const schema = z.object({
   action: z.enum(["Create", "Edit", "Fix", "Save", "Mine", "Community", "Delete", "Share", "Hide"]),
@@ -26,9 +27,7 @@ export async function handlePine(request: Request) {
     data: { user },
   } = await db.auth.getUser(token);
   if (!user) return fail("Sign in again.", 401);
-  const pro = ["pro", "monthly", "yearly", "lifetime"].includes(
-    String(user.app_metadata.plan).toLowerCase(),
-  );
+  const pro = hasProPineAccess(user.app_metadata.plan);
   const unavailable = () =>
     fail("Indicator storage is unavailable. Keep a copy of your code.", 503);
   if (action === "Mine" || action === "Community") {
@@ -56,9 +55,9 @@ export async function handlePine(request: Request) {
   if (save ? !title : !prompt) return fail("Enter a name or instructions.");
   if (!save && !pro && (strategy || advanced))
     return fail("Strategy generation and advanced alerts require PRO.", 403);
-  const apiKey = process.env.LOVABLE_API_KEY;
+  const apiKey = process.env["LOVABLE_API_KEY"];
   if (!save && !apiKey) return fail("AI is not configured.", 503);
-  const cap = save ? (pro ? 0 : 2) : action === "Create" ? (pro ? 50 : 2) : pro ? 100 : 3;
+  const cap = pineMonthlyCap(action, pro);
   const { data, error } = await db.rpc("pine_claim", {
     uid: user.id,
     op: action,

@@ -5,7 +5,23 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/indicator-builder")({
   component: Builder,
-  head: () => ({ meta: [{ title: "AI Indicator Builder — MARKETMIND" }] }),
+  head: () => ({
+    meta: [
+      { title: "AI Indicator Builder — MARKETMIND" },
+      {
+        name: "description",
+        content:
+          "Create, edit and fix TradingView Pine Script v6 indicators with AI, then save private versions or share them with the community.",
+      },
+      { property: "og:title", content: "AI Indicator Builder — MARKETMIND" },
+      {
+        property: "og:description",
+        content: "Build TradingView Pine Script v6 indicators with AI and manage your script library.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
 });
 type Script = { id: string; title: string; code: string; shared: boolean; created_at: string };
 const example = `//@version=6
