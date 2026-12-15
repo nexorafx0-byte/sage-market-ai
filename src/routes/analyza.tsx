@@ -1,3 +1,4 @@
+import { useAnalysisLimit } from "@/components/use-analysis-limit";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -118,6 +119,7 @@ function RowCard({ r, onOpen }: { r: FundamentRow; onOpen: (r: FundamentRow) => 
 }
 
 function AnalysisPage() {
+  const { openDetail, limitNotice } = useAnalysisLimit(() => setSelected(null));
   const [cat, setCat] = useState<(typeof CATEGORIES)[number]>("All");
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<FundamentRow | null>(null);
@@ -208,6 +210,7 @@ function AnalysisPage() {
           </p>
         </div>
 
+        {limitNotice}
         <Tabs defaultValue="fundament">
           <TabsList className="h-auto max-w-full flex-wrap justify-start gap-1">
             <TabsTrigger value="fundament">Fundament</TabsTrigger>
@@ -250,14 +253,14 @@ function AnalysisPage() {
                       </h3>
                       <div className="stagger-children grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                         {s.items.map((r) => (
-                          <RowCard key={r.pair} r={r} onOpen={setSelected} />
+                          <RowCard key={r.pair} r={r} onOpen={(row) => openDetail(() => setSelected(row))} />
                         ))}
                       </div>
                     </section>
                   ),
               )}
 
-              <AssetFundamentals category={cat} search={q} hasMacroResults={rows.length > 0} marketDetails={live?.details} />
+              <AssetFundamentals openDetail={openDetail} category={cat} search={q} hasMacroResults={rows.length > 0} marketDetails={live?.details} />
 
               {rows.length === 0 && cat !== "Crypto" && cat !== "Stocks" && cat !== "All" && (
                 <p className="text-sm text-muted-foreground">No instrument matches the filter.</p>

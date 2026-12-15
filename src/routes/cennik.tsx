@@ -39,7 +39,7 @@ const plans: Plan[] = [
     period: "first month",
     desc: "Try MARKETMIND for one month",
     features: [
-      "AI macro analysis (daily)",
+      "AI analysis · 3 instrument opens per day",
       "Currency Strength",
       "Fundamental Score",
       "News calendar",
@@ -54,6 +54,7 @@ const plans: Plan[] = [
     highlight: true,
     features: [
       "Everything in Free",
+      "Unlimited instrument opens",
       "COT and Seasonality",
       "Supply & Demand analysis",
       "AI Journal and trading plan",

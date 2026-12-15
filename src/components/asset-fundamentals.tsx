@@ -25,11 +25,13 @@ const currency = new Intl.NumberFormat("en-US", {
 });
 
 export function AssetFundamentals({
+  openDetail,
   category,
   search,
   hasMacroResults,
   marketDetails,
 }: {
+  openDetail: (show: () => void) => void;
   category: string;
   search: string;
   hasMacroResults: boolean;
@@ -79,7 +81,7 @@ export function AssetFundamentals({
               <button
                 key={asset.symbol}
                 type="button"
-                onClick={() => setSelected(asset)}
+                onClick={() => openDetail(() => setSelected(asset))}
                 className="card-luxe rounded-lg border border-border p-3 text-left hover:bg-secondary"
               >
                 <span className="block font-mono text-sm font-medium">{asset.symbol}</span>
