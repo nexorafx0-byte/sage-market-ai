@@ -17,7 +17,12 @@ const included = [
 ];
 const premium = ["AI Chat", "AI Indicator Builder", "Backtesting Lab"];
 const plans = [
-  { name: "Free", price: "0", period: "forever", note: "Explore markets and track your trades." },
+  {
+    name: "Free",
+    price: "0",
+    period: "/ month",
+    note: "Keep access to the Free tools for as long as you use your account.",
+  },
   {
     name: "Monthly",
     price: String(monthly),
@@ -80,7 +85,7 @@ export function PricingPlans() {
           const free = name === "Free",
             annual = name === "Yearly";
           const features = free
-            ? ["AI analysis · 3 instrument opens per day", ...included]
+            ? ["3 AI analyses per day · each instrument open counts", ...included]
             : ["All Free tools", "Unlimited instrument opens", ...premium];
           return (
             <article
@@ -93,7 +98,7 @@ export function PricingPlans() {
               }
             >
               <div className="flex min-h-7 flex-wrap items-center justify-between gap-1">
-                <h3 className="text-lg font-semibold">{name}</h3>
+                <h3 className="text-lg font-semibold">{free ? "Free forever" : name}</h3>
                 {annual && (
                   <span className="rounded-full bg-primary/15 px-2.5 py-1 text-xs font-semibold text-primary">
                     Save €{monthly * 12 - yearly}
@@ -126,7 +131,7 @@ export function PricingPlans() {
               <Button asChild className="mt-auto w-full" variant={annual ? "default" : "outline"}>
                 {free ? (
                   <Link to={plan === "paid" || plan === "free" ? "/analyza" : "/auth"}>
-                    {plan === "paid" || plan === "free" ? "Open workspace" : "Start free"}
+                    {plan === "paid" || plan === "free" ? "Open workspace" : "Start free forever"}
                   </Link>
                 ) : (
                   <a
@@ -153,8 +158,8 @@ export function PricingPlans() {
         <div>
           <h3 className="font-semibold">How Free analysis works</h3>
           <p className="mt-1 leading-6 text-muted-foreground">
-            Opening EUR/USD twice and gold once uses all three daily opens. Searching and filtering
-            are free. Your count resets at midnight in Bratislava.
+            You get three instrument opens every day. Reopening the same instrument uses another open.
+            Searching and filtering are free. Your count resets at midnight in Bratislava.
           </p>
         </div>
         <div>
