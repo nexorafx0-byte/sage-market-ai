@@ -23,7 +23,7 @@ function PricingPage() {
     <>
       <PageHeader
         title="Pricing"
-        subtitle="Start free. All three paid plans include the same tools."
+        subtitle="Free forever with 3 AI analyses per day. All paid plans include full access."
       />
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         <PricingPlans />
