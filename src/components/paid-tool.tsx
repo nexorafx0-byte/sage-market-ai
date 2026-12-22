@@ -5,7 +5,7 @@ import { LockKeyhole } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { hasProPineAccess } from "@/lib/pine-access";
 
-export const paidTools = new Set(["/ai-chat", "/indicator-builder", "/backtesting"]);
+export const paidTools = new Set(["/ai-chat", "/indicator-builder", "/backtesting", "/setup-scanner"]);
 
 export function usePlan() {
   const [plan, setPlan] = useState<"loading" | "guest" | "free" | "paid">("loading");

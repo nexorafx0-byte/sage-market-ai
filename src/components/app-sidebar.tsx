@@ -6,6 +6,7 @@ import {
   CodeXml,
   BookOpen,
   ListChecks,
+  ScanLine,
   ShieldCheck,
   Tags,
   FlaskConical,
@@ -37,6 +38,7 @@ const analysisItems = [
 
 const tradingItems = [
   { title: "AI Indicator Builder", url: "/indicator-builder", icon: CodeXml },
+  { title: "AI Setup Scanner", url: "/setup-scanner", icon: ScanLine },
   { title: "Trade Checklist", url: "/checklist", icon: ListChecks },
   { title: "Journal", url: "/journal", icon: BookOpen },
   { title: "Backtesting Lab", url: "/backtesting", icon: FlaskConical },

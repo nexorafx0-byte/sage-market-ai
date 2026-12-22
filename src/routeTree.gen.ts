@@ -16,6 +16,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BacktestingRouteImport } from './routes/backtesting'
 import { Route as CennikRouteImport } from './routes/cennik'
 import { Route as ChecklistRouteImport } from './routes/checklist'
+import { Route as SetupScannerRouteImport } from './routes/setup-scanner'
 import { Route as GrafyRouteImport } from './routes/grafy'
 import { Route as IndicatorBuilderRouteImport } from './routes/indicator-builder'
 import { Route as JournalRouteImport } from './routes/journal'
@@ -59,6 +60,11 @@ const CennikRoute = CennikRouteImport.update({
 const ChecklistRoute = ChecklistRouteImport.update({
   id: '/checklist',
   path: '/checklist',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SetupScannerRoute = SetupScannerRouteImport.update({
+  id: '/setup-scanner',
+  path: '/setup-scanner',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GrafyRoute = GrafyRouteImport.update({
@@ -115,6 +121,7 @@ export interface FileRoutesByFullPath {
   '/backtesting': typeof BacktestingRoute
   '/cennik': typeof CennikRoute
   '/checklist': typeof ChecklistRoute
+  '/setup-scanner': typeof SetupScannerRoute
   '/grafy': typeof GrafyRoute
   '/indicator-builder': typeof IndicatorBuilderRoute
   '/journal': typeof JournalRoute
@@ -133,6 +140,7 @@ export interface FileRoutesByTo {
   '/backtesting': typeof BacktestingRoute
   '/cennik': typeof CennikRoute
   '/checklist': typeof ChecklistRoute
+  '/setup-scanner': typeof SetupScannerRoute
   '/grafy': typeof GrafyRoute
   '/indicator-builder': typeof IndicatorBuilderRoute
   '/journal': typeof JournalRoute
@@ -152,6 +160,7 @@ export interface FileRoutesById {
   '/backtesting': typeof BacktestingRoute
   '/cennik': typeof CennikRoute
   '/checklist': typeof ChecklistRoute
+  '/setup-scanner': typeof SetupScannerRoute
   '/grafy': typeof GrafyRoute
   '/indicator-builder': typeof IndicatorBuilderRoute
   '/journal': typeof JournalRoute
@@ -172,6 +181,7 @@ export interface FileRouteTypes {
     | '/backtesting'
     | '/cennik'
     | '/checklist'
+    | '/setup-scanner'
     | '/grafy'
     | '/indicator-builder'
     | '/journal'
@@ -190,6 +200,7 @@ export interface FileRouteTypes {
     | '/backtesting'
     | '/cennik'
     | '/checklist'
+    | '/setup-scanner'
     | '/grafy'
     | '/indicator-builder'
     | '/journal'
@@ -208,6 +219,7 @@ export interface FileRouteTypes {
     | '/backtesting'
     | '/cennik'
     | '/checklist'
+    | '/setup-scanner'
     | '/grafy'
     | '/indicator-builder'
     | '/journal'
@@ -227,6 +239,7 @@ export interface RootRouteChildren {
   BacktestingRoute: typeof BacktestingRoute
   CennikRoute: typeof CennikRoute
   ChecklistRoute: typeof ChecklistRoute
+  SetupScannerRoute: typeof SetupScannerRoute
   GrafyRoute: typeof GrafyRoute
   IndicatorBuilderRoute: typeof IndicatorBuilderRoute
   JournalRoute: typeof JournalRoute
@@ -287,6 +300,13 @@ declare module '@tanstack/react-router' {
       path: '/checklist'
       fullPath: '/checklist'
       preLoaderRoute: typeof ChecklistRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/setup-scanner': {
+      id: '/setup-scanner'
+      path: '/setup-scanner'
+      fullPath: '/setup-scanner'
+      preLoaderRoute: typeof SetupScannerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/grafy': {
@@ -363,6 +383,7 @@ const rootRouteChildren: RootRouteChildren = {
   BacktestingRoute: BacktestingRoute,
   CennikRoute: CennikRoute,
   ChecklistRoute: ChecklistRoute,
+  SetupScannerRoute: SetupScannerRoute,
   GrafyRoute: GrafyRoute,
   IndicatorBuilderRoute: IndicatorBuilderRoute,
   JournalRoute: JournalRoute,
