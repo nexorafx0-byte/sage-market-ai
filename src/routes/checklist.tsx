@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { CheckCircle2, CircleAlert, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 
+import { SetupScanner } from "@/components/setup-scanner";
 import { PageHeader, Panel } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -403,6 +404,9 @@ function TradeChecklist() {
             )}
           </div>
         </Panel>
+        <div className="lg:col-span-2">
+          <SetupScanner entryRules={savedPlan.entry} />
+        </div>
       </div>
     </>
   );
