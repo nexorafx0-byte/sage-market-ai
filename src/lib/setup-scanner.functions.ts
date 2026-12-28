@@ -6,7 +6,7 @@ import { setupStrategy, type SetupStrategy } from "./setup-scanner";
 import { MAX_TEAM_BATCH } from "./setup-scanner-team";
 
 const instrument = z.string().refine((id) => SCANNER_INSTRUMENTS.some((item) => item.id === id));
-const strategyText = z.string().trim().min(12).max(3000);
+const strategyText = z.string().trim().min(1).max(3000);
 const token = z.string().min(1);
 const csv = z.string().max(MAX_CSV_BYTES).optional();
 const csvPermitted = z.literal(true).optional();
@@ -36,10 +36,6 @@ const setupRequest = createServerFn({ method: "POST" })
     if (data.action === "compile") {
       const { compileSetupStrategy } = await import("./setup-scanner.server");
       return { action: data.action, strategy: await compileSetupStrategy(data.text) } as const;
-    }
-
-    if (!data.strategy.rules.length || data.strategy.unresolved.length) {
-      throw new Error("Resolve the strategy rules before scanning.");
     }
 
     // Always calculate market evidence on the server, including for follow-up team reviews.

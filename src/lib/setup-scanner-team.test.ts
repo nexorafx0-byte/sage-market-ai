@@ -52,6 +52,6 @@ describe("setup scanner team", () => {
   it("auto-reviews closest misses when no match exists", () => {
     const near = { ...row("NEAR", "no match", false), checks: [...row().checks, ...row("NEAR", "no match", false).checks] };
     expect(automaticReviewSelection([row("FAR", "no match", false), row("MISSING", "unavailable", null), near])).toEqual(["NEAR", "FAR"]);
-    expect(automaticReviewSelection([row("MISSING", "unavailable", null)])).toEqual([]);
+    expect(automaticReviewSelection([row("MISSING", "unavailable", null)])).toEqual(["MISSING"]);
   });
 });
