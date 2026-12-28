@@ -16,39 +16,58 @@ function cached<T>(key: string, ttl: number, load: () => Promise<T>): Promise<T>
   return request;
 }
 async function response(url: string) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(20_000), headers: { Accept: "*/*" } });
-  if (!res.ok) throw new Error("Open data source unavailable.");
-  return res;
+  // A transient timeout or server error must not turn a recoverable public-feed glitch
+  // into a false absence of evidence. Never retry a long rate-limit cooldown.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(12_000), headers: { Accept: "*/*" } });
+      if (res.ok) return res;
+      if (res.status < 500 && res.status !== 429) throw new Error(`Open data source returned HTTP ${res.status}.`);
+      if (res.status === 429) {
+        const retryAfter = res.headers.get("Retry-After");
+        if (retryAfter && (!/^\d+$/.test(retryAfter) || Number(retryAfter) > 2))
+          throw new Error("Open data source rate limited.");
+      }
+    } catch (error) {
+      if (attempt === 1 || (error instanceof Error && (error.message.startsWith("Open data source returned") || error.message.includes("rate limited")))) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
+  throw new Error("Open data source unavailable.");
 }
 type EcbRates = Map<string, Map<string, number>>;
 
-/** Official ECB reference-rate observations only. Never convert these into OHLC candles. */
-export function loadEcbRates(years: number, instruments: string[]) {
-  const history = years > 5 ? 26 : 5;
-  const selected = instruments.filter((id) => SCANNER_INSTRUMENTS.some((s) => s.id === id && s.forex));
-  const currencies = REFERENCE_CURRENCIES.filter((c) => selected.some((id) => id.slice(0, 3) === c || id.slice(3) === c));
-  if (!currencies.length) return Promise.resolve(new Map() as EcbRates);
-  return cached<EcbRates>(`ecb:${history}:${currencies.join("+")}`, 30 * 60_000, async () => {
-    const start = new Date();
-    start.setUTCFullYear(start.getUTCFullYear() - history);
-    const series = `D.${currencies.join("+")}.EUR.SP00.A`;
-    const url = new URL(`https://data-api.ecb.europa.eu/service/data/EXR/${series}`);
-    url.search = new URLSearchParams({ startPeriod: start.toISOString().slice(0, 10), format: "csvdata", detail: "dataonly" }).toString();
-    const [header, ...lines] = (await (await response(url.toString())).text()).replace(/^\uFEFF/, "").trim().split(/\r?\n/);
-    const columns = header.split(",");
-    const date = columns.indexOf("TIME_PERIOD"), currency = columns.indexOf("CURRENCY"), value = columns.indexOf("OBS_VALUE");
-    if (Math.min(date, currency, value) < 0) throw new Error("Invalid ECB response.");
-    const rates: EcbRates = new Map();
-    for (const line of lines) {
-      const row = line.split(",");
-      const n = Number(row[value]);
-      if (!row[value] || !/^\d{4}-\d{2}-\d{2}$/.test(row[date]) || !Number.isFinite(n) || n <= 0) continue;
-      const values = rates.get(row[currency]) ?? new Map<string, number>();
-      values.set(row[date], n);
-      rates.set(row[currency], values);
+/** Parses the official ECB euro reference rate archive, not OHLC data. */
+export function parseEcbArchive(xml: string, since: string, currencies: readonly string[] = REFERENCE_CURRENCIES): EcbRates {
+  const rates: EcbRates = new Map();
+  const allowed = new Set(currencies);
+  let date = "";
+  // The documented archive groups self-closing currency/rate Cube elements under a time Cube.
+  // Read only recognized attributes, expected ISO dates, configured currencies, and positive rates.
+  for (const tag of xml.matchAll(/<Cube\b[^>]*>/g)) {
+    const attrs = Object.fromEntries([...tag[0].matchAll(/([A-Za-z]+)\s*=\s*(["'])(.*?)\2/g)].map((match) => [match[1], match[3]]));
+    if (attrs.time !== undefined) {
+      date = /^\d{4}-\d{2}-\d{2}$/.test(attrs.time) && attrs.time >= since ? attrs.time : "";
+      continue;
     }
-    if (!rates.size) throw new Error("ECB returned no usable rates.");
-    return rates;
+    const value = Number(attrs.rate);
+    if (!date || !allowed.has(attrs.currency) || !Number.isFinite(value) || value <= 0) continue;
+    const series = rates.get(attrs.currency) ?? new Map<string, number>();
+    series.set(date, value);
+    rates.set(attrs.currency, series);
+  }
+  if (!rates.size) throw new Error("ECB returned no usable rates.");
+  return rates;
+}
+
+/** One cached official historical export serves every selected forex pair and seasonal window. */
+export function loadEcbRates(_years: number, instruments: string[]) {
+  if (!instruments.some((id) => SCANNER_INSTRUMENTS.some((s) => s.id === id && s.forex))) return Promise.resolve(new Map() as EcbRates);
+  return cached<EcbRates>("ecb:archive:26y", 30 * 60_000, async () => {
+    const start = new Date();
+    start.setUTCFullYear(start.getUTCFullYear() - 26);
+    const archive = await (await response("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.xml")).text();
+    return parseEcbArchive(archive, start.toISOString().slice(0, 10));
   });
 }
 export function deriveEcbPair(rates: EcbRates, instrument: string): ReferencePoint[] {

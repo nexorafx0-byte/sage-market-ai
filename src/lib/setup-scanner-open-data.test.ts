@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseScannerCsv } from "./setup-scanner-csv";
 import { evaluateSetup } from "./setup-scanner-engine";
-import { cotReading, deriveEcbPair, macroReading, seasonReading } from "./setup-scanner-open-data.server";
+import { cotReading, deriveEcbPair, macroReading, parseEcbArchive, seasonReading } from "./setup-scanner-open-data.server";
 import type { SetupRule } from "./setup-scanner";
 
 const now = Date.parse("2026-12-28T15:00:00Z");
@@ -23,6 +23,13 @@ describe("free scanner sources and strategy evidence", () => {
     expect(evaluateSetup([rule],[{date:"2026-12-28",rate:1.2}])[0].passed).toBeNull();
     const wrong={...rule,right:{kind:"ema",period:2,timeframe:"H4"},operator:"crossesAbove"} as const satisfies SetupRule;
     expect(evaluateSetup([wrong],{reference:[],candles:{H1:bars,H4:bars},publicReadings:{}})[0].passed).toBeNull();
+  });
+  it("parses the ECB historical XML archive and ignores malformed or out-of-range observations", () => {
+    const xml = `<Cube><Cube time="2026-12-24"><Cube currency="USD" rate="1.25"/><Cube rate="0.9" currency="GBP"/><Cube currency="JPY" rate="0"/></Cube><Cube time="2020-01-01"><Cube currency="USD" rate="0.5"/></Cube></Cube>`;
+    const rates = parseEcbArchive(xml, "2025-01-01", ["USD", "GBP", "JPY"]);
+    expect(deriveEcbPair(rates, "GBPUSD")).toEqual([{ date: "2026-12-24", rate: 1.25 / 0.9 }]);
+    expect(rates.has("JPY")).toBe(false);
+    expect(() => parseEcbArchive("<html>error</html>", "2025-01-01")).toThrow();
   });
   it("derives forex crosses only from matching observations on both sides",()=>{
     const rates=new Map([["USD",new Map([["2026-12-23",1.25],["2026-12-24",1.3]])],["GBP",new Map([["2026-12-23",0.9]])]]);
