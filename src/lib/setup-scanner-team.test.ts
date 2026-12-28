@@ -40,7 +40,7 @@ describe("setup scanner team", () => {
     expect(buildTeamReview(row(), "short", disputed).consensus).toBe("attention");
   });
   it("does not treat a missing or duplicate agent as unanimous agreement", () => {
-    const partial = buildTeamReview(row(), "long", [allSupport[0], allSupport[0], allSupport[1]]);
+    const partial = buildTeamReview(row(), "long", [allSupport[0], allSupport[0], allSupport[1], allSupport[2]]);
     expect(partial.consensus).toBe("attention");
     expect(partial.opinions.find(({ agent }) => agent === "risk")?.verdict).toBe("unavailable");
   });

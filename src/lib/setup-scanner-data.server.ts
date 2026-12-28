@@ -1,26 +1,54 @@
-import { getReferenceChartData } from "./reference-charts.server";
-import { evaluateSetup, type SetupStrategy } from "./setup-scanner";
+import { evaluateSetup, type SetupStrategy, type Operand } from "./setup-scanner";
+import { operandKey, type ScanEvidence } from "./setup-scanner-engine";
+import { FRAME_SECONDS, type UploadedSeries } from "./setup-scanner-instruments";
+import { loadEcbRates, deriveEcbPair, seasonReading, loadCot, cotReading, loadMacro, macroReading, companyReading } from "./setup-scanner-open-data.server";
 import type { ScanRow } from "./setup-scanner-team";
 
-export async function scanPairs(strategy: SetupStrategy, instruments: string[]): Promise<ScanRow[]> {
-  return Promise.all(
-    [...new Set(instruments)].map(async (instrument): Promise<ScanRow> => {
-      try {
-        const { points, stale } = await getReferenceChartData(instrument, []);
-        const checks = evaluateSetup(strategy.rules, points);
-        const latest = points.at(-1);
-        const age = latest ? Date.now() - Date.parse(`${latest.date}T00:00:00Z`) : Infinity;
-        const status =
-          !latest || !Number.isFinite(age) || age < 0 || age > 7 * 86400000 || stale || checks.some(({ passed }) => passed === null)
-            ? "unavailable"
-            : checks.every(({ passed }) => passed)
-              ? "match"
-              : "no match";
-        return { instrument, latest: latest ?? null, status, checks };
-      } catch {
-        return { instrument, latest: null, status: "unavailable", checks: evaluateSetup(strategy.rules, []) };
+const DAY=86400000;
+export async function scanPairs(strategy: SetupStrategy, instruments: string[], uploads: UploadedSeries[] = []): Promise<ScanRow[]> {
+  const operands=strategy.rules.flatMap((rule)=>[rule.left,rule.right]);
+  const unique=[...new Map(operands.map((v)=>[operandKey(v),v])).values()];
+  const usesReference=unique.some((v)=>v.kind==="rate" || (["ema","sma","high","low","fib","rsi","round"].includes(v.kind)&&!("timeframe" in v && v.timeframe)));
+  const seasonal=unique.filter((v):v is Extract<Operand,{kind:"seasonality"}>=>v.kind==="seasonality");
+  const macro=unique.filter((v):v is Extract<Operand,{kind:"macro"}>=>v.kind==="macro");
+  const macroMetrics: ("gdp"|"inflation"|"unemployment")[] = [];
+  for(const v of macro) { if(v.metric==="openScore") macroMetrics.push("gdp","inflation","unemployment"); else macroMetrics.push(v.metric); }
+  const [ecb,cot,wb]=await Promise.all([
+    usesReference || seasonal.length ? loadEcbRates(Math.max(5,...seasonal.map((v)=>v.years)),instruments).catch(()=>new Map()) : Promise.resolve(new Map()),
+    unique.some((v)=>v.kind==="cot") ? loadCot().catch(()=>new Map()) : Promise.resolve(new Map()),
+    macro.length ? loadMacro(macroMetrics) : Promise.resolve({}),
+  ]);
+  const now=Date.now();
+  return Promise.all([...new Set(instruments)].map(async(instrument):Promise<ScanRow>=>{
+    const allReference=deriveEcbPair(ecb,instrument);
+    const latestRef=allReference.at(-1);
+    const freshReference=latestRef&&now-Date.parse(latestRef.date)>=0&&now-Date.parse(latestRef.date)<=7*DAY?allReference:[];
+    const candles:ScanEvidence["candles"]={};
+    for(const entry of uploads.filter((x)=>x.instrument===instrument)){
+      const latest=entry.bars.at(-1);
+      const duration=FRAME_SECONDS[entry.timeframe]*1000;
+      const maxAge=entry.timeframe==="W1"?14*DAY:entry.timeframe==="D1"?7*DAY:3*duration;
+      const age=latest?now-(latest.time*1000+duration):Infinity;
+      if(age>=0&&age<=maxAge)candles[entry.timeframe]=entry.bars;
+    }
+    const evidence:ScanEvidence={reference:freshReference,candles,publicReadings:{},missingReasons:{}};
+    await Promise.all(unique.map(async(v)=>{
+      const key=operandKey(v);
+      let value;
+      if(v.kind==="cot")value=cotReading(v,instrument,cot,now);
+      else if(v.kind==="macro")value=macroReading(v,instrument,wb);
+      else if(v.kind==="seasonality")value=seasonReading(v,allReference);
+      else if(v.kind==="company")value=await companyReading(v,instrument);
+      else if("timeframe" in v&&v.timeframe&&!candles[v.timeframe]){
+        evidence.missingReasons![key]=`No recent completed ${v.timeframe} candles for ${instrument}. Import permitted OHLC data; public reference rates cannot substitute.`;
       }
-    }),
-  );
+      if(value)evidence.publicReadings[key]=value;
+      else if(["cot","macro","seasonality","company"].includes(v.kind))evidence.missingReasons![key]="Public source, required instrument, period or complete observations unavailable.";
+    }));
+    const checks=evaluateSetup(strategy.rules,evidence);
+    const status=checks.some(({passed})=>passed===null)?"unavailable":checks.every(({passed})=>passed)?"match":"no match";
+    const latestCandle=Object.values(candles).flatMap((bars)=>bars?.slice(-1)??[]).sort((a,b)=>b.time-a.time)[0];
+    const latest=latestCandle?{date:new Date(latestCandle.time*1000).toISOString(),rate:latestCandle.close}:freshReference.at(-1)??null;
+    return {instrument,latest,status,checks};
+  }));
 }
-

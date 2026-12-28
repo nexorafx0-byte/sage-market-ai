@@ -13,6 +13,11 @@ export const SCAN_AGENTS = [
     specialty: "Examines price evidence, indicators and failed conditions.",
   },
   {
+    id: "macro",
+    name: "Macro & Positioning Agent",
+    specialty: "Reviews public macro, COT, seasonality and company evidence required by your strategy.",
+  },
+  {
     id: "risk",
     name: "Risk & Challenge Agent",
     specialty: "Challenges the setup and identifies missing evidence and limitations.",
@@ -69,7 +74,7 @@ export function buildTeamReview(
   if (complete.some((opinion) => opinion.verdict !== "supports")) {
     return { ...base, consensus: "attention", explanation: "The measured rules passed, but the AI team raised concerns or could not complete its review. Inspect the individual opinions." };
   }
-  return { ...base, consensus: "candidate", explanation: "Every measured entry rule passed and all three agents support classifying this as a research candidate. Verify live conditions and your own risk rules before acting." };
+  return { ...base, consensus: "candidate", explanation: "Every measured entry rule passed and all four agents support classifying this as a research candidate. Verify live conditions and your own risk rules before acting." };
 }
 
 /** Review matches first. If none exist, explain up to three of the nearest observable misses. */
