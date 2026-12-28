@@ -10,7 +10,7 @@ export function parseScannerCsv(text: string, now = Date.now()): UploadedSeries[
     throw new Error("CSV needs instrument,timeframe,time,open,high,low,close[,volume].");
   }
   const groups = new Map<string, UploadedSeries>();
-  const known = new Set(SCANNER_INSTRUMENTS.map((x) => x.id));
+  const known = new Set<string>(SCANNER_INSTRUMENTS.map((x) => x.id));
   for (const [index, raw] of lines.slice(1).entries()) {
     if (!raw.trim()) continue;
     const cells = raw.split(",").map((x) => x.trim());
