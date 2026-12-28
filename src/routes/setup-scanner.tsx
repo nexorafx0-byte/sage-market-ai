@@ -22,10 +22,11 @@ function SetupScannerPage() {
 
   return (
     <>
-      <PageHeader title="AI Setup Scanner" subtitle="Scan forex pairs against your strategy." />
+      <PageHeader title="AI Setup Scanner" subtitle="Discover and challenge strategy matches with a team of independent AI analysts." />
       <div className="mx-auto max-w-5xl p-4 sm:p-6">
         <SetupScanner entryRules={entry} />
       </div>
     </>
   );
 }
+
