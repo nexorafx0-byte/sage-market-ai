@@ -63,7 +63,7 @@ export function buildTeamReview(
   );
   const base = { instrument: row.instrument, opinions: complete };
   if (row.status === "unavailable" || !row.checks.length || row.checks.some((c) => c.passed === null)) {
-    return { ...base, consensus: "unavailable", explanation: "Market evidence is missing or outdated. No candidate can be verified." };
+    return { ...base, consensus: "unavailable", explanation: "A required strategy condition is unresolved or market evidence is missing or outdated. No candidate can be verified." };
   }
   if (row.status !== "match" || row.checks.some((c) => c.passed !== true)) {
     return { ...base, consensus: "no-match", explanation: "At least one required strategy rule failed. AI opinions cannot override this result." };
@@ -77,12 +77,12 @@ export function buildTeamReview(
   return { ...base, consensus: "candidate", explanation: "Every measured entry rule passed and all four agents support classifying this as a research candidate. Verify live conditions and your own risk rules before acting." };
 }
 
-/** Review matches first. If none exist, explain up to three of the nearest observable misses. */
+/** Review matches first, then measurable misses, or diagnose incomplete setups if neither exists. */
 export function automaticReviewSelection(rows: ScanRow[]): string[] {
   const available = rows.filter((row) => row.status !== "unavailable");
   const matches = available.filter((row) => row.status === "match");
   if (matches.length) return matches.slice(0, MAX_TEAM_BATCH).map((row) => row.instrument);
-  return [...available]
+  return [...(available.length ? available : rows)]
     .sort((a, b) => b.checks.filter((c) => c.passed === true).length - a.checks.filter((c) => c.passed === true).length)
     .slice(0, 3)
     .map((row) => row.instrument);

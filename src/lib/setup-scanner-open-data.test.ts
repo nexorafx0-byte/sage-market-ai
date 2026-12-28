@@ -3,6 +3,7 @@ import { parseScannerCsv } from "./setup-scanner-csv";
 import { evaluateSetup } from "./setup-scanner-engine";
 import { cotReading, deriveEcbPair, macroReading, parseEcbArchive, seasonReading } from "./setup-scanner-open-data.server";
 import type { SetupRule } from "./setup-scanner";
+import { scanPairs } from "./setup-scanner-data.server";
 
 const now = Date.parse("2026-12-28T15:00:00Z");
 const base = "instrument,timeframe,time,open,high,low,close,volume\n";
@@ -23,6 +24,22 @@ describe("free scanner sources and strategy evidence", () => {
     expect(evaluateSetup([rule],[{date:"2026-12-28",rate:1.2}])[0].passed).toBeNull();
     const wrong={...rule,right:{kind:"ema",period:2,timeframe:"H4"},operator:"crossesAbove"} as const satisfies SetupRule;
     expect(evaluateSetup([wrong],{reference:[],candles:{H1:bars,H4:bars},publicReadings:{}})[0].passed).toBeNull();
+  });
+  it("returns diagnostic rows for unresolved strategies rather than rejecting or approving them", async () => {
+    const rows = await scanPairs({direction:"long",rules:[rule],unresolved:["Define the demand zone."]},["EURUSD"]);
+    expect(rows[0].status).toBe("unavailable");
+    expect(rows[0].checks).toHaveLength(2);
+    expect(rows[0].checks[1]).toMatchObject({passed:null,note:"Define the demand zone."});
+    expect(rows[0].checks[0].passed).toBeNull();
+    const empty = await scanPairs({direction:"long",rules:[],unresolved:[]},["EURUSD"]);
+    expect(empty[0].status).toBe("unavailable");
+    expect(empty[0].checks[0]).toMatchObject({passed:null,label:"No measurable entry rules"});
+    const fresh = Date.now();
+    const bars = parseScannerCsv(base +
+      [1,2,3].map((n)=>`EURUSD,H1,${Math.floor(fresh/3600000)*3600-(4-n)*3600},${n},${n+1},${n-0.1},${n+0.5},50`).join("\n"),fresh);
+    const partial = await scanPairs({direction:"long",rules:[rule],unresolved:["Define the demand zone."]},["EURUSD"],bars);
+    expect(partial[0].checks[0].passed).toBe(true);
+    expect(partial[0].status).toBe("unavailable");
   });
   it("parses the ECB historical XML archive and ignores malformed or out-of-range observations", () => {
     const xml = `<Cube><Cube time="2026-12-24"><Cube currency="USD" rate="1.25"/><Cube rate="0.9" currency="GBP"/><Cube currency="JPY" rate="0"/></Cube><Cube time="2020-01-01"><Cube currency="USD" rate="0.5"/></Cube></Cube>`;

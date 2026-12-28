@@ -75,20 +75,6 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
 
   const csvInput = csv && csvPermitted ? { csv, csvPermitted: true as const } : {};
 
-  async function interpret() {
-    setBusy("compile");
-    setStrategy(null);
-    clearResults();
-    try {
-      const result = await runSetupRequest({ action: "compile", text });
-      if (result.action === "compile") setStrategy(result.strategy);
-    } catch (error) {
-      setError(error instanceof Error ? error.message : "Could not interpret the strategy.");
-    } finally {
-      setBusy(null);
-    }
-  }
-
   async function reviewPairs(symbols: string[], currentStrategy: SetupStrategy) {
     if (!symbols.length) return;
     setBusy("review");
@@ -116,18 +102,38 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
     }
   }
 
-  async function scan() {
-    if (!strategy) return;
-    setBusy("scan");
+  async function analyze() {
+    if (busy) return;
+    if (!text.trim()) {
+      setError("Enter your trading strategy or use your saved entry rules first.");
+      document.getElementById("setup-strategy")?.focus();
+      return;
+    }
+    if (!instruments.length) {
+      setError("Select at least one market to analyze.");
+      return;
+    }
+    if (csv && !csvPermitted) {
+      setError("Confirm permission to use your CSV, or remove it to analyze with available public data.");
+      return;
+    }
     clearResults();
     try {
-      const result = await runSetupRequest({ action: "scan", strategy, instruments, ...csvInput });
-      if (result.action === "scan") {
-        setRows(result.rows);
-        await reviewPairs(automaticReviewSelection(result.rows), strategy);
+      let currentStrategy = strategy;
+      if (!currentStrategy) {
+        setBusy("compile");
+        const compiled = await runSetupRequest({ action: "compile", text: text.trim() });
+        if (compiled.action !== "compile") throw new Error("Could not interpret the strategy. Please retry.");
+        currentStrategy = compiled.strategy;
+        setStrategy(currentStrategy);
       }
+      setBusy("scan");
+      const result = await runSetupRequest({ action: "scan", strategy: currentStrategy, instruments, ...csvInput });
+      if (result.action !== "scan") throw new Error("Could not complete the market scan. Please retry.");
+      setRows(result.rows);
+      await reviewPairs(automaticReviewSelection(result.rows), currentStrategy);
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Could not load market data.");
+      setError(error instanceof Error ? error.message : "Analysis failed. Please retry.");
     } finally {
       setBusy(null);
     }
@@ -194,10 +200,17 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
                 Use my saved entry rules
               </Button>
             )}
-            <Button type="button" disabled={Boolean(busy) || text.trim().length < 12} onClick={interpret}>
-              {busy === "compile" ? "Interpreting…" : "Interpret strategy"}
+            <Button type="button" disabled={Boolean(busy)} onClick={analyze}>
+              <Radar className={busy ? "size-4 animate-pulse" : "size-4"} />
+              {busy === "compile" ? "Interpreting strategy…" : busy === "scan" ? "Scanning market data…" : busy === "review" ? "AI agents reviewing…" : "Analyze strategy"}
             </Button>
           </div>
+          <p className="text-xs text-muted-foreground">{instruments.length} market{instruments.length === 1 ? "" : "s"} selected. Edit your selection below.</p>
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {busy && <div role="status" className="flex items-start gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm text-primary">
+            <Sparkles className="size-5 shrink-0 animate-pulse" />
+            <span>{busy === "compile" ? "Interpreting your entry rules…" : busy === "scan" ? "Checking available market evidence…" : `The AI review team and Lead Agent are analyzing ${reviewing.join(", ")}.`}</span>
+          </div>}
         </div>
 
         <section className="space-y-2 rounded-lg border p-4">
@@ -214,7 +227,6 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
         </section>
 
         {strategy && (
-          <>
             <section className="space-y-2 rounded-lg border p-4">
               <h3 className="font-semibold">
                 Review scan rules · <span className="capitalize">{strategy.direction}</span>
@@ -225,7 +237,7 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
               {!strategy.rules.length && <p className="text-sm text-muted-foreground">No measurable entry rules found.</p>}
               {strategy.unresolved.length > 0 && (
                 <div className="space-y-1 text-sm">
-                  <p className="font-medium">Clarify these conditions before scanning</p>
+                  <p className="font-medium">These conditions need clarification; the scan will still check available evidence.</p>
                   <ul className="list-disc pl-5">
                     {strategy.unresolved.map((issue, index) => <li key={index}>{issue}</li>)}
                   </ul>
@@ -235,6 +247,7 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
                 <p className="text-xs text-muted-foreground">No direction was specified. The AI team cannot classify a directional setup as verified.</p>
               )}
             </section>
+        )}
             <fieldset disabled={Boolean(busy)} className="space-y-3">
               <legend className="text-sm font-medium">Markets</legend>
               <div className="flex flex-wrap gap-2 pt-2">
@@ -254,25 +267,15 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
                   </label>
                 ))}
               </div>
-              <Button type="button" onClick={scan} disabled={!strategy.rules.length || Boolean(strategy.unresolved.length) || !instruments.length || Boolean(busy) || Boolean(csv && !csvPermitted)}>
-                <Radar className="size-4" />
-                {busy === "scan" ? "Scanning market data…" : busy === "review" ? "AI agents reviewing…" : "Scan & review setups"}
-              </Button>
               <p className="text-xs text-muted-foreground">
                 All selected instruments are measured. The AI team automatically reviews up to {MAX_TEAM_BATCH} matches
-                (or the three closest misses if none match); additional instruments can be reviewed below.
+                (or up to three misses or incomplete setups if none match); additional instruments can be reviewed below.
               </p>
             </fieldset>
-          </>
-        )}
-
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        {busy === "review" && (
-          <div role="status" className="flex gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm text-primary">
-            <Sparkles className="size-5 shrink-0 animate-pulse" />
-            <span>The AI review team and Lead Agent are analyzing {reviewing.join(", ")}.</span>
-          </div>
-        )}
+            <Button type="button" variant="outline" onClick={analyze} disabled={Boolean(busy)}>
+              <Radar className="size-4" /> {busy ? "Analysis in progress…" : "Scan & review selected markets"}
+            </Button>
+            {error && <p className="text-sm text-destructive">{error}</p>}
         {rows && (
           <section aria-live="polite" className="space-y-3">
             <div className="grid gap-2 sm:grid-cols-3">
@@ -296,9 +299,9 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
               const review = reviews[instrument];
               const passes = checks.filter(({ passed }) => passed === true).length;
               return (
-                <details key={instrument} className="rounded-xl border p-4" open={status === "match" || undefined}>
+                <details key={instrument} className="rounded-xl border p-4" open={status === "match" || Boolean(review) || undefined}>
                   <summary className="cursor-pointer text-sm font-medium">
-                    <span className="font-semibold">{instrument}</span> · {status === "unavailable" ? "Data unavailable or outdated" : status === "match" ? "Measured match" : "No match"}
+                    <span className="font-semibold">{instrument}</span> · {status === "unavailable" ? "Incomplete strategy or market evidence" : status === "match" ? "Measured match" : "No match"}
                     {latest && ` · ${latest.date} · ${number.format(latest.rate)}`}
                   </summary>
                   <div className="mt-3 space-y-3">
@@ -351,7 +354,7 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
                         </div>
                       </div>
                     )}
-                    {strategy && status !== "unavailable" && (
+                    {strategy && (
                       <Button type="button" size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => reviewPairs([instrument], strategy)}>
                         {reviewing.includes(instrument) ? "Reviewing…" : review ? "Re-run team review" : "Analyze with all AI agents"}
                       </Button>

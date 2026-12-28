@@ -46,6 +46,9 @@ export async function scanPairs(strategy: SetupStrategy, instruments: string[], 
       else if(["cot","macro","seasonality","company"].includes(v.kind))evidence.missingReasons![key]="Public source, required instrument, period or complete observations unavailable.";
     }));
     const checks=evaluateSetup(strategy.rules,evidence);
+    // Unresolved mandatory prerequisites are explicit unknowns, never omitted from a partial scan.
+    for(const issue of strategy.unresolved) checks.push({label:"Unresolved strategy condition",passed:null,left:null,right:null,note:issue});
+    if(!strategy.rules.length) checks.push({label:"No measurable entry rules",passed:null,left:null,right:null,note:"Describe specific entry criteria, thresholds and timeframes so the scanner can measure them."});
     const status=checks.some(({passed})=>passed===null)?"unavailable":checks.every(({passed})=>passed)?"match":"no match";
     const latestCandle=Object.values(candles).flatMap((bars)=>bars?.slice(-1)??[]).sort((a,b)=>b.time-a.time)[0];
     const latest=latestCandle?{date:new Date(latestCandle.time*1000).toISOString(),rate:latestCandle.close}:freshReference.at(-1)??null;
