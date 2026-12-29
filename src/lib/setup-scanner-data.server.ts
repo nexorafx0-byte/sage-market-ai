@@ -49,7 +49,7 @@ export async function scanPairs(strategy: SetupStrategy, instruments: string[], 
     if (strategy.keyLevelPreset) {
       const result = evaluateKeyLevelPreset(candles, strategy.keyLevelPreset);
       const last = candles[result.frame]?.at(-1);
-      return {instrument, direction: result.direction, latest: last ? {date:new Date(last.time*1000).toISOString(),rate:last.close}:null, status:result.status, checks:result.checks};
+      return {instrument, direction: result.direction, setups: result.setups, latest: last ? {date:new Date(last.time*1000).toISOString(),rate:last.close}:null, status:result.status, checks:result.checks};
     }
     const checks=evaluateSetup(strategy.rules,evidence);
     // Unresolved mandatory prerequisites are explicit unknowns, never omitted from a partial scan.
@@ -61,4 +61,5 @@ export async function scanPairs(strategy: SetupStrategy, instruments: string[], 
     return {instrument,latest,status,checks};
   }));
 }
+
 
