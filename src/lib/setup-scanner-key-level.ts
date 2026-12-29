@@ -6,7 +6,21 @@ export type KeyLevelConfig = { frame: "H1" | "H4" | "both"; side: "long" | "shor
 export const DEFAULT_KEY_LEVEL: KeyLevelConfig = { frame: "both", side: "both", tolerancePct: 0.1, bufferPct: 0.05 };
 type Side = "long" | "short";
 type Pivot = { i: number; price: number; side: "high" | "low" };
-export type KeyLevelResult = { direction: Side; checks: ScanCheck[]; frame: "H1" | "H4"; status: "match" | "no match" | "unavailable" };
+export type KeyLevelSetup = {
+  direction: Side;
+  timeframe: "H1" | "H4";
+  candleClosedAt: string;
+  entry: number;
+  stopLoss: number;
+  targets: [{ratio: 1; price: number}, {ratio: 2; price: number}];
+  riskDistance: number;
+  zone: {lower: number; upper: number; firstTestAt: string; secondTestAt: string};
+  fibonacci: {startPrice: number; endPrice: number; startAt: string; endAt: string; level382: number; level50: number; level618: number; overlapsZone: boolean};
+  ema100: number | null;
+  ema200: number | null;
+  trendlineTouches: number;
+};
+export type KeyLevelResult = { direction: Side; checks: ScanCheck[]; frame: "H1" | "H4"; status: "match" | "no match" | "unavailable"; setups: KeyLevelSetup[] };
 
 function swingPoints(bars: readonly OhlcBar[]): Pivot[] {
   const out: Pivot[] = [];
@@ -31,7 +45,7 @@ function check(label: string, passed: boolean | null, note: string, left: number
 
 export function evaluateKeyLevelFrame(bars: readonly OhlcBar[], frame: "H1" | "H4", direction: Side, config: KeyLevelConfig): KeyLevelResult {
   const label = `${frame} ${direction.toUpperCase()}`;
-  if (bars.length < 200) return { frame, direction, status: "unavailable", checks: [check(label, null, "Requires 200 recent completed OHLC candles (EMA 200 and swing history).")] };
+  if (bars.length < 200) return { frame, direction, status: "unavailable", setups: [], checks: [check(label, null, "Requires 200 recent completed OHLC candles (EMA 200 and swing history).")] };
   const last = bars[bars.length-1], points = swingPoints(bars);
   const tolerance = Math.abs(last.close) * config.tolerancePct / 100;
   const buffer = Math.abs(last.close) * config.bufferPct / 100;
@@ -88,14 +102,29 @@ export function evaluateKeyLevelFrame(bars: readonly OhlcBar[], frame: "H1" | "H
   }
   // Context only: no extra mandatory EMA alignment or trendline rule.
   fibCheck.note += ` Optional context: EMA 100 ${fmt(e100)}; EMA 200 ${fmt(e200)}; price ${last.close>=e100!?"above":"below"} EMA100 / ${last.close>=e200!?"above":"below"} EMA200; trendline contacts ${touches} (3+ preferred, not required).`;
+  const setups: KeyLevelSetup[] = [];
   if(zone && retest && active){
     const stop=long?zone.lower-buffer:zone.upper+buffer;
     const risk=Math.abs(last.close-stop);
     const tp1=last.close+(long?risk:-risk),tp2=last.close+(long?2*risk:-2*risk);
+    if (risk > 0 && [last.close, stop, tp1, tp2, risk].every(Number.isFinite)) {
+      const timestamp = (i: number) => new Date(bars[i].time * 1000).toISOString();
+      setups.push({
+        direction, timeframe: frame,
+        candleClosedAt: new Date((last.time+(frame==="H1"?3600:14400))*1000).toISOString(),
+        entry:last.close, stopLoss:stop, targets:[{ratio:1,price:tp1},{ratio:2,price:tp2}], riskDistance:risk,
+        zone:{lower:zone.lower,upper:zone.upper,firstTestAt:timestamp(zone.before.i),secondTestAt:timestamp(zone.after.i)},
+        fibonacci:{startPrice:active.start.price,endPrice:active.end.price,startAt:timestamp(active.start.i),endAt:timestamp(active.end.i),
+          level382:active.end.price+(active.start.price-active.end.price)*0.382,
+          level50:(active.start.price+active.end.price)/2,level618:active.fib,
+          overlapsZone:active.fib>=zone.lower&&active.fib<=zone.upper},
+        ema100:e100,ema200:e200,trendlineTouches:touches,
+      });
+    }
     key.note += ` Illustrative geometry using candle close ${fmt(last.close)}: SL ${fmt(stop)}; TP 1:1 ${fmt(tp1)}; TP 1:2 ${fmt(tp2)}. Not an executable quote; spread/slippage excluded.`;
   }
   const checks=[key,fibCheck];
-  return {frame,direction,checks,status:checks.every(c=>c.passed===true)?"match":"no match"};
+  return {frame,direction,checks,setups,status:checks.every(c=>c.passed===true)&&setups.length?"match":"no match"};
 }
 
 export function evaluateKeyLevelPreset(candles: Partial<Record<ScanFrame, readonly OhlcBar[]>>, config: KeyLevelConfig): KeyLevelResult {
@@ -108,5 +137,6 @@ export function evaluateKeyLevelPreset(candles: Partial<Record<ScanFrame, readon
   // If no match and any requested combination lacks data, do not claim a complete scan.
   const status=result.status==="match"?"match":results.some(r=>r.status==="unavailable")?"unavailable":result.status;
   const summary=results.map(r=>`${r.frame} ${r.direction}: ${r.status}`).join("; ");
-  return {...result,status,checks:result.checks.map((c,i)=>i===0?{...c,note:`${c.note} Alternatives: ${summary}.`}:c)};
+  return {...result,status,setups:results.flatMap(r=>r.status==="match"?r.setups:[]),checks:result.checks.map((c,i)=>i===0?{...c,note:`${c.note} Alternatives: ${summary}.`}:c)};
 }
+

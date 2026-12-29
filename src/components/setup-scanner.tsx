@@ -7,7 +7,7 @@ import { ECB_RATES_URL } from "@/lib/reference-charts";
 import { SCANNER_INSTRUMENTS, MAX_CSV_BYTES } from "@/lib/setup-scanner-instruments";
 import { parseScannerCsv } from "@/lib/setup-scanner-csv";
 import { runSetupRequest } from "@/lib/setup-scanner.functions";
-import { DEFAULT_KEY_LEVEL, KEY_LEVEL_TEXT, type KeyLevelConfig } from "@/lib/setup-scanner-key-level";
+import { DEFAULT_KEY_LEVEL, KEY_LEVEL_TEXT, type KeyLevelConfig, type KeyLevelSetup } from "@/lib/setup-scanner-key-level";
 import { describeSetupRule, type SetupStrategy } from "@/lib/setup-scanner";
 import {
   SCAN_AGENTS,
@@ -31,6 +31,71 @@ const consensusLabels = {
   "no-match": "Strategy conditions not met",
   unavailable: "Insufficient evidence",
 };
+
+
+function SetupDetailCard({ instrument, setup }: { instrument: string; setup: KeyLevelSetup }) {
+  const { direction, timeframe, entry, stopLoss, targets, zone, fibonacci, ema100, ema200, trendlineTouches, candleClosedAt, riskDistance } = setup;
+  const price = (value: number | null) => value === null ? "Unavailable" : number.format(value);
+  const position = (value: number | null) => value === null ? "" : entry > value ? "Price above" : entry < value ? "Price below" : "Price equal";
+  const timestamp = (value: string) => value.replace("T", " ").replace(".000Z", " UTC");
+  const long = direction === "long";
+  return (
+    <article className="space-y-4 rounded-xl border border-primary/30 bg-card p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="text-lg font-semibold">{instrument}</h4>
+            <span className={`rounded-md border px-2 py-1 text-xs font-bold ${long ? "border-primary/40 bg-primary/10 text-primary" : "border-destructive/40 bg-destructive/10 text-destructive"}`}>{long ? "LONG" : "SHORT"}</span>
+            <span className="rounded border px-2 py-1 text-xs">{timeframe}</span>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">Key Level + Fibonacci · candle closed {timestamp(candleClosedAt)}</p>
+        </div>
+        <span className="flex items-center gap-1 text-xs font-medium text-primary"><CheckCircle2 className="size-4" /> Strategy conditions matched</span>
+      </div>
+      <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          {label:"Reference entry",value:entry,description:"Completed candle close",tone:"text-foreground"},
+          {label:"Stop Loss",value:stopLoss,description:"Beyond key level zone",tone:"text-destructive"},
+          {label:"Target 1",value:targets[0].price,description:"Risk : reward 1:1",tone:"text-primary"},
+          {label:"Target 2",value:targets[1].price,description:"Risk : reward 1:2",tone:"text-primary"},
+        ].map(({label,value,description,tone})=>(
+          <div key={label} className="min-w-0 rounded-lg border bg-background p-3">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className={`mt-1 break-all text-lg font-semibold tabular-nums ${tone}`}>{price(value)}</dd>
+            <dd className="mt-1 text-[11px] text-muted-foreground">{description}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-xs text-muted-foreground">Entry-to-SL distance: <span className="font-medium tabular-nums text-foreground">{price(riskDistance)}</span> price units. Targets are alternatives, calculated at 1R and 2R.</p>
+      <div className="grid gap-3 lg:grid-cols-2">
+        <section className="space-y-2 rounded-lg border p-3">
+          <h5 className="text-sm font-semibold">Key level zone</h5>
+          <p className="break-all font-mono text-sm">{price(zone.lower)} – {price(zone.upper)}</p>
+          <p className="text-xs text-primary">Tested from both sides · current retest confirmed</p>
+          <p className="text-xs text-muted-foreground">First reaction: {timestamp(zone.firstTestAt)}<br/>Opposite reaction: {timestamp(zone.secondTestAt)} (candle start)</p>
+        </section>
+        <section className="space-y-2 rounded-lg border p-3">
+          <h5 className="text-sm font-semibold">Fibonacci</h5>
+          <p className="break-all text-xs text-muted-foreground">Swing {price(fibonacci.startPrice)} → {price(fibonacci.endPrice)}</p>
+          <p className="text-xs text-muted-foreground">{timestamp(fibonacci.startAt)} → {timestamp(fibonacci.endAt)} (candle starts)</p>
+          <dl className="grid grid-cols-3 gap-2 text-xs">
+            {[["38.2%",fibonacci.level382],["50%",fibonacci.level50],["61.8%",fibonacci.level618]].map(([label,value])=><div key={String(label)}><dt className="text-muted-foreground">{label}</dt><dd className="break-all font-medium tabular-nums">{price(Number(value))}</dd></div>)}
+          </dl>
+          <p className="text-xs text-muted-foreground">61.8% level unbroken by a completed close · {fibonacci.overlapsZone?"overlaps key zone":"does not overlap key zone (optional)"}</p>
+        </section>
+      </div>
+      <section className="rounded-lg border p-3">
+        <h5 className="mb-2 text-sm font-semibold">Additional confirmations</h5>
+        <dl className="grid gap-3 sm:grid-cols-3 text-xs">
+          <div><dt className="text-muted-foreground">EMA 100</dt><dd className="break-all font-medium tabular-nums">{price(ema100)}</dd><dd className="text-muted-foreground">{position(ema100)}</dd></div>
+          <div><dt className="text-muted-foreground">EMA 200</dt><dd className="break-all font-medium tabular-nums">{price(ema200)}</dd><dd className="text-muted-foreground">{position(ema200)}</dd></div>
+          <div><dt className="text-muted-foreground">Trendline touches</dt><dd className="font-medium">{trendlineTouches}</dd><dd className="text-muted-foreground">{trendlineTouches >= 3 ? "3+ contacts confirmed" : "3 contacts not confirmed"} · optional</dd></div>
+        </dl>
+      </section>
+      <p className="text-xs text-muted-foreground">Source: user-imported, unverified completed OHLC candles. Illustrative levels only; live prices, spread and slippage are not verified. No order is placed.</p>
+    </article>
+  );
+}
 
 export function SetupScanner({ entryRules }: { entryRules: string }) {
   const [text, setText] = useState("");
@@ -197,7 +262,7 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
               <ListChecks className="size-4" /> Key Level + Fibonacci (H1/H4)
             </Button>
             {strategy?.keyLevelPreset && <div className="space-y-2 text-xs">
-              <p>Two-sided key level and active Fibonacci swing are required. EMA 100/200 and three-touch trendlines are context only. Each selected timeframe and direction is checked independently; the best result and alternatives are shown.</p>
+              <p>Two-sided key level and active Fibonacci swing are required. EMA 100/200 and three-touch trendlines are context only. Each selected timeframe and direction is checked independently; every matching setup is shown with its own levels.</p>
               <p>Draft interpretation: 2-bar confirmed pivots, 120-candle lookback, completed close through 61.8% invalidates the swing; latest candle must retest and close outside the zone.</p>
               <div className="grid gap-2 sm:grid-cols-2">
                 <label>Timeframe <select className="block w-full rounded border bg-background p-2" disabled={Boolean(busy)} value={strategy.keyLevelPreset.frame} onChange={e=>loadKeyLevel({...strategy.keyLevelPreset!,frame:e.target.value as KeyLevelConfig["frame"]})}><option value="both">H1 + H4</option><option>H1</option><option>H4</option></select></label>
@@ -305,7 +370,7 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
               {[
                 ["Scanned markets", rows.length],
                 ["Measured matches", matched.length],
-                [strategy?.keyLevelPreset ? "External AI review (disabled)" : "AI team agreement", confirmed],
+                [strategy?.keyLevelPreset ? "Setups found" : "AI team agreement", strategy?.keyLevelPreset ? rows.reduce((sum,row)=>sum+(row.setups?.length??0),0) : confirmed],
               ].map(([label, value]) => (
                 <div key={label} className="rounded-lg border p-3">
                   <p className="text-xs text-muted-foreground">{label}</p>
@@ -318,18 +383,19 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
                 Review next {Math.min(pending.length, MAX_TEAM_BATCH)} matching instruments
               </Button>
             )}
-            {[...rows].sort((a, b) => Number(b.status === "match") - Number(a.status === "match")).map(({ instrument, latest, status, checks, direction }) => {
+            {[...rows].sort((a, b) => Number(b.status === "match") - Number(a.status === "match")).map(({ instrument, latest, status, checks, direction, setups }) => {
               const review = reviews[instrument];
               const passes = checks.filter(({ passed }) => passed === true).length;
               return (
                 <details key={instrument} className="rounded-xl border p-4" open={status === "match" || Boolean(review) || undefined}>
                   <summary className="cursor-pointer text-sm font-medium">
-                    <span className="font-semibold">{instrument}</span>{direction && ` · ${direction.toUpperCase()}`} · {status === "unavailable" ? "Incomplete strategy or market evidence" : status === "match" ? "Measured match" : "No match"}
+                    <span className="font-semibold">{instrument}</span>{setups?.length ? ` · ${setups.length} setup${setups.length===1?"":"s"}` : !strategy?.keyLevelPreset && direction ? ` · ${direction.toUpperCase()}` : ""} · {status === "unavailable" ? "Incomplete strategy or market evidence" : status === "match" ? "Measured match" : "No match"}
                     {latest && ` · ${latest.date} · ${number.format(latest.rate)}`}
                   </summary>
                   <div className="mt-3 space-y-3">
+                    {setups?.map(setup=><SetupDetailCard key={`${setup.timeframe}-${setup.direction}`} instrument={instrument} setup={setup} />)}
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-medium">Measured rules · {passes}/{checks.length} passed</span>
+                      <span className="font-medium">{setups && setups.length > 1 ? "Primary setup diagnostics" : "Measured rules"} · {passes}/{checks.length} passed</span>
                       <span className="text-muted-foreground">Not a win probability</span>
                     </div>
                     <ul className="space-y-1 text-xs">
@@ -393,4 +459,5 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
     </Panel>
   );
 }
+
 
