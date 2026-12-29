@@ -56,3 +56,12 @@ export function liveChartCandles(bars:LiveBar[],tick:LiveTick|null,frame:LiveFra
     return {date:bar.time,firstObservation:bar.time,lastObservation:bar.time,open:bar.open,high,low,close,wick:[low,high]};
   });
 }
+
+
+// Retain previously observed completed bars within the current authenticated browser cache.
+// A previously forming bar that was never received as closed is not manufactured.
+export function mergeLiveBars(previous:readonly LiveBar[], incoming:readonly LiveBar[]):LiveBar[]{
+  const byTime=new Map(previous.filter(b=>!b.isOpen).map(b=>[b.time,b]));
+  for(const bar of incoming)byTime.set(bar.time,bar);
+  return [...byTime.values()].sort((a,b)=>a.time.localeCompare(b.time)).slice(-2000);
+}
