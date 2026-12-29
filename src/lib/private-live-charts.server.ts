@@ -21,8 +21,9 @@ export async function loadPrivateQuote(symbol:string){
   return tick;
 }
 export async function loadPrivateHistory(symbol:string,frame:LiveFrame){
-  const raw=await get(encodeURIComponent(symbol)+"/ohlc?"+new URLSearchParams({interval:frame,limit:"300"}));
+  const raw=await get(encodeURIComponent(symbol)+"/ohlc?"+new URLSearchParams({interval:frame,limit:"1000"}));
   const bars=parseLiveBars(raw,symbol,frame);
   if(!bars.length)throw new Error("No valid candles for this instrument/timeframe.");
   return bars;
 }
+
