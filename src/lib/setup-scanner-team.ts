@@ -1,3 +1,4 @@
+import type { KeyLevelSetup } from "./setup-scanner-key-level";
 import type { ReferencePoint } from "./reference-charts";
 import type { evaluateSetup, SetupStrategy } from "./setup-scanner";
 
@@ -30,6 +31,7 @@ export type ScanCheck = ReturnType<typeof evaluateSetup>[number];
 export type ScanRow = {
   instrument: string;
   direction?: "long" | "short";
+  setups?: KeyLevelSetup[];
   latest: ReferencePoint | null;
   status: "match" | "no match" | "unavailable";
   checks: ScanCheck[];
@@ -88,4 +90,5 @@ export function automaticReviewSelection(rows: ScanRow[]): string[] {
     .slice(0, 3)
     .map((row) => row.instrument);
 }
+
 
