@@ -38,6 +38,10 @@ const setupRequest = createServerFn({ method: "POST" })
       return { action: data.action, strategy: await compileSetupStrategy(data.text) } as const;
     }
 
+    if (data.action === "review" && data.strategy.keyLevelPreset) {
+      throw new Error("External AI review is disabled for this preset. Local measured results remain available.");
+    }
+
     // Always calculate market evidence on the server, including for follow-up team reviews.
     const { scanPairs } = await import("./setup-scanner-data.server");
     if (data.csv && !data.csvPermitted) throw new Error("Confirm you have permission to use the imported candles.");
@@ -61,3 +65,4 @@ export async function runSetupRequest(
   if (!token) throw new Error("Sign in to use Setup Scanner.");
   return setupRequest({ data: { ...input, token } });
 }
+
