@@ -2,6 +2,7 @@ import { evaluateSetup, type SetupStrategy, type Operand } from "./setup-scanner
 import { operandKey, type ScanEvidence } from "./setup-scanner-engine";
 import { FRAME_SECONDS, type UploadedSeries } from "./setup-scanner-instruments";
 import { loadEcbRates, deriveEcbPair, seasonReading, loadCot, cotReading, loadMacro, macroReading, companyReading } from "./setup-scanner-open-data.server";
+import { evaluateKeyLevelPreset } from "./setup-scanner-key-level";
 import type { ScanRow } from "./setup-scanner-team";
 
 const DAY=86400000;
@@ -45,6 +46,11 @@ export async function scanPairs(strategy: SetupStrategy, instruments: string[], 
       if(value)evidence.publicReadings[key]=value;
       else if(["cot","macro","seasonality","company"].includes(v.kind))evidence.missingReasons![key]="Public source, required instrument, period or complete observations unavailable.";
     }));
+    if (strategy.keyLevelPreset) {
+      const result = evaluateKeyLevelPreset(candles, strategy.keyLevelPreset);
+      const last = candles[result.frame]?.at(-1);
+      return {instrument, direction: result.direction, latest: last ? {date:new Date(last.time*1000).toISOString(),rate:last.close}:null, status:result.status, checks:result.checks};
+    }
     const checks=evaluateSetup(strategy.rules,evidence);
     // Unresolved mandatory prerequisites are explicit unknowns, never omitted from a partial scan.
     for(const issue of strategy.unresolved) checks.push({label:"Unresolved strategy condition",passed:null,left:null,right:null,note:issue});
@@ -55,3 +61,4 @@ export async function scanPairs(strategy: SetupStrategy, instruments: string[], 
     return {instrument,latest,status,checks};
   }));
 }
+
