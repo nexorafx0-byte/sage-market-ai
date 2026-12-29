@@ -3,7 +3,7 @@ import { CandlestickSeries, ColorType, CrosshairMode, LineSeries, createChart, t
 import { MousePointer2, TrendingUp, RectangleHorizontal, Undo2, Trash2, ZoomIn, ZoomOut, Maximize2, ListFilter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ReferenceCandle } from "@/lib/reference-charts";
-import { emaSeries, fibonacciLevels, type ChartDrawing, type ChartPoint, type DrawingMode } from "@/lib/live-chart-tools";
+import { emaSeries, fibonacciLevels, HISTORY_RANGES, historyRange, findHistoryDate, type ChartDrawing, type ChartPoint, type DrawingMode } from "@/lib/live-chart-tools";
 
 // TradingView Lightweight Charts™ — Copyright (c) 2025 TradingView, Inc. https://www.tradingview.com/
 const GREEN="#2bd68c", RED="#ef6b73", FIB="#a99aff", BLUE="#64b5f6", GOLD="#fbbf24";
@@ -25,6 +25,7 @@ export function InteractiveLiveChart({candles,symbol,frame}:Props){
   const anchor=useRef<ChartPoint|null>(null),preview=useRef<ChartPoint|null>(null);
   const drawings=useRef<ChartDrawing[]>([]);
   const [mode,setMode]=useState<DrawingMode>("pan"),[count,setCount]=useState(0),[placing,setPlacing]=useState(false);
+  const [date,setDate]=useState(""),[navigationNote,setNavigationNote]=useState("");
   const [show100,setShow100]=useState(true),[show200,setShow200]=useState(true);
   const data=useMemo<Candle[]>(()=>candles.map(c=>({time:Math.floor(Date.parse(c.date)/1000) as UTCTimestamp,open:c.open,high:c.high,low:c.low,close:c.close})),[candles]);
   const ema100=useMemo(()=>emaSeries(data,100).map(p=>({...p,time:p.time as UTCTimestamp})),[data]);
@@ -43,6 +44,19 @@ export function InteractiveLiveChart({candles,symbol,frame}:Props){
     scale.setVisibleLogicalRange({from:center-half,to:center+half} as LogicalRange);
   };
 
+  function showRange(days:number){
+    const scale=api.current?.timeScale(),range=historyRange(data.map(c=>Number(c.time)),days);
+    if(!scale||!range)return;
+    scale.setVisibleRange({from:range.from as UTCTimestamp,to:range.to as UTCTimestamp});
+    setNavigationNote(range.limited?"Only the available provider/archive history is shown for this range.":"");
+  }
+  function jumpToDate(){
+    const scale=api.current?.timeScale(),i=findHistoryDate(data.map(c=>Number(c.time)),date);
+    if(!scale||i<0){setNavigationNote("That date is outside the available history.");return;}
+    const half=30;
+    scale.setVisibleLogicalRange({from:Math.max(0,i-half),to:Math.min(data.length-1,i+half)} as LogicalRange);
+    setNavigationNote("Showing the nearest actual trading candle to the selected date.");
+  }
   useEffect(()=>{
     const root=host.current,canvas=overlay.current;
     if(!root||!canvas)return;
@@ -163,6 +177,16 @@ export function InteractiveLiveChart({candles,symbol,frame}:Props){
       <button type="button" className="rounded border border-[#303a47] px-2 py-1" aria-pressed={show200} onClick={()=>setShow200(v=>!v)}><span style={{color:GOLD}}>EMA 200</span> {show200?(ema200.length?ema200.at(-1)!.value.toPrecision(7):`(${data.length}/200 bars)`):"Off"}</button>
       <span className="ml-auto">{mode==="pan"?"Drag to move · scroll/pinch to zoom":placing?"Select second point":"Select first point"}</span>
     </div>
+    <div className="flex flex-wrap items-center gap-2 border-t border-[#303a47] px-3 py-2 text-xs text-slate-300">
+      <div className="flex flex-wrap gap-1" role="group" aria-label="Historical range">
+        {HISTORY_RANGES.map(r=><Button key={r.label} type="button" size="sm" variant="ghost" disabled={data.length<2} onClick={()=>showRange(r.days)}>{r.label}</Button>)}
+      </div>
+      <label className="flex flex-wrap items-center gap-1">Go to date <input type="date" aria-label="Jump to historical date" value={date} min={candles[0]?.date.slice(0,10)} max={candles.at(-1)?.date.slice(0,10)} onChange={e=>setDate(e.target.value)} className="rounded border border-[#303a47] bg-[#11161c] px-2 py-1 text-slate-200"/></label>
+      <Button type="button" size="sm" variant="outline" disabled={!date||data.length<2} onClick={jumpToDate}>Go</Button>
+      <Button type="button" size="sm" variant="ghost" disabled={!data.length} onClick={()=>{api.current?.timeScale().scrollToRealTime();setNavigationNote("");}}>Latest</Button>
+      <span className="ml-auto">{data.length? `${data.length} candles · ${candles[0].date.slice(0,10)} → ${candles.at(-1)!.date.slice(0,10)} UTC`:"No historical candles received"}</span>
+      {navigationNote&&<p role="status" className="w-full text-slate-400">{navigationNote}</p>}
+    </div>
     <div className="relative h-[clamp(23rem,65vh,48rem)] min-w-0">
       <div ref={host} className="absolute inset-0"/>
       <canvas ref={overlay} className="pointer-events-none absolute inset-0 z-10 h-full w-full" aria-hidden="true"/>
@@ -171,3 +195,4 @@ export function InteractiveLiveChart({candles,symbol,frame}:Props){
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#303a47] px-3 py-2 text-[11px] text-slate-400"><span>Choose two points to draw. Drawings stay on this chart while open.</span><a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">Chart engine: TradingView Lightweight Charts™ · © 2025 TradingView, Inc.</a></div>
   </section>;
 }
+
