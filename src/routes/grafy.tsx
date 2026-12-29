@@ -122,6 +122,10 @@ function RateChart({ points }: { points: ReferencePoint[] }) {
 }
 
 function ChartsPage() {
+  return <ClientOnly fallback={<p className="p-6 text-sm text-muted-foreground">Loading charts…</p>}><PrivateLiveChart fallback={<ReferenceChartsPage />} /></ClientOnly>;
+}
+
+function ReferenceChartsPage() {
   const [id, setId] = useState("EURUSD");
   const [months, setMonths] = useState(3);
   const [chartType, setChartType] = useState<"line" | CandleInterval>("weekly");
@@ -200,7 +204,6 @@ function ChartsPage() {
     <>
       <PageHeader title="Charts" subtitle="Market charts and daily reference rates" />
       <div className="min-w-0 space-y-4 p-3 sm:p-6">
-        <ClientOnly fallback={null}><PrivateLiveChart /></ClientOnly>
         <Panel title={active.label} hint={last ? `Observation: ${last.date}` : undefined}>
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <select
@@ -401,4 +404,5 @@ function ChartsPage() {
     </>
   );
 }
+
 
