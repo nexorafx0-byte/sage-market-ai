@@ -15,6 +15,7 @@ import {
 } from "recharts";
 import { toast } from "sonner";
 
+import { PrivateLiveChart } from "@/components/private-live-chart";
 import { ReferenceCandlestickChart } from "@/components/reference-candlestick-chart";
 import { PageHeader, Panel } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
@@ -197,8 +198,9 @@ function ChartsPage() {
 
   return (
     <>
-      <PageHeader title="Forex charts" subtitle="Daily reference rates" />
+      <PageHeader title="Charts" subtitle="Market charts and daily reference rates" />
       <div className="min-w-0 space-y-4 p-3 sm:p-6">
+        <ClientOnly fallback={null}><PrivateLiveChart /></ClientOnly>
         <Panel title={active.label} hint={last ? `Observation: ${last.date}` : undefined}>
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <select
@@ -399,3 +401,4 @@ function ChartsPage() {
     </>
   );
 }
+

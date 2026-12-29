@@ -1,4 +1,4 @@
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { formatReferenceRate, type ReferenceCandle } from "@/lib/reference-charts";
 
@@ -38,7 +38,7 @@ function CandleShape({ x, y, width, height, payload }: ShapeProps) {
   );
 }
 
-export function ReferenceCandlestickChart({ candles }: { candles: ReferenceCandle[] }) {
+export function ReferenceCandlestickChart({ candles, intraday = false, currentPrice }: { candles: ReferenceCandle[]; intraday?: boolean; currentPrice?: number }) {
   return (
     <div className="h-[clamp(20rem,56vh,42rem)] min-w-0">
       <ResponsiveContainer width="100%" height="100%">
@@ -47,7 +47,7 @@ export function ReferenceCandlestickChart({ candles }: { candles: ReferenceCandl
           <XAxis
             dataKey="date"
             tickFormatter={(date: string) =>
-              new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
+              intraday ? new Date(date).toLocaleString("en-GB", {timeZone:"UTC",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
                 timeZone: "UTC",
                 day: "numeric",
                 month: "short",
@@ -91,6 +91,7 @@ export function ReferenceCandlestickChart({ candles }: { candles: ReferenceCandl
               );
             }}
           />
+          {currentPrice !== undefined && <ReferenceLine y={currentPrice} stroke="var(--primary)" strokeDasharray="4 4" />}
           <Bar
             dataKey="wick"
             shape={<CandleShape />}
@@ -103,3 +104,4 @@ export function ReferenceCandlestickChart({ candles }: { candles: ReferenceCandl
     </div>
   );
 }
+
