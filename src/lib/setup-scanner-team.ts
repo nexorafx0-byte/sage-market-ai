@@ -29,6 +29,7 @@ export type AgentId = (typeof SCAN_AGENTS)[number]["id"];
 export type ScanCheck = ReturnType<typeof evaluateSetup>[number];
 export type ScanRow = {
   instrument: string;
+  direction?: "long" | "short";
   latest: ReferencePoint | null;
   status: "match" | "no match" | "unavailable";
   checks: ScanCheck[];
@@ -87,3 +88,4 @@ export function automaticReviewSelection(rows: ScanRow[]): string[] {
     .slice(0, 3)
     .map((row) => row.instrument);
 }
+

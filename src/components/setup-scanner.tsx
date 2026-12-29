@@ -7,6 +7,7 @@ import { ECB_RATES_URL } from "@/lib/reference-charts";
 import { SCANNER_INSTRUMENTS, MAX_CSV_BYTES } from "@/lib/setup-scanner-instruments";
 import { parseScannerCsv } from "@/lib/setup-scanner-csv";
 import { runSetupRequest } from "@/lib/setup-scanner.functions";
+import { DEFAULT_KEY_LEVEL, KEY_LEVEL_TEXT, type KeyLevelConfig } from "@/lib/setup-scanner-key-level";
 import { describeSetupRule, type SetupStrategy } from "@/lib/setup-scanner";
 import {
   SCAN_AGENTS,
@@ -49,6 +50,12 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
     setRows(null);
     setReviews({});
     setError("");
+  }
+
+  function loadKeyLevel(config: KeyLevelConfig = DEFAULT_KEY_LEVEL) {
+    setText(KEY_LEVEL_TEXT);
+    setStrategy({ direction: "unspecified", rules: [], unresolved: [], keyLevelPreset: config });
+    clearResults();
   }
 
   function changeText(value: string) {
@@ -131,7 +138,7 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
       const result = await runSetupRequest({ action: "scan", strategy: currentStrategy, instruments, ...csvInput });
       if (result.action !== "scan") throw new Error("Could not complete the market scan. Please retry.");
       setRows(result.rows);
-      await reviewPairs(automaticReviewSelection(result.rows), currentStrategy);
+      if (!currentStrategy.keyLevelPreset) await reviewPairs(automaticReviewSelection(result.rows), currentStrategy);
     } catch (error) {
       setError(error instanceof Error ? error.message : "Analysis failed. Please retry.");
     } finally {
@@ -185,6 +192,22 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
 
         <div className="space-y-2">
           <label htmlFor="setup-strategy" className="text-sm font-medium">Your entry strategy</label>
+          <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 space-y-3">
+            <Button type="button" variant={strategy?.keyLevelPreset ? "default" : "outline"} disabled={Boolean(busy)} onClick={() => loadKeyLevel()}>
+              <ListChecks className="size-4" /> Key Level + Fibonacci (H1/H4)
+            </Button>
+            {strategy?.keyLevelPreset && <div className="space-y-2 text-xs">
+              <p>Two-sided key level and active Fibonacci swing are required. EMA 100/200 and three-touch trendlines are context only. Each selected timeframe and direction is checked independently; the best result and alternatives are shown.</p>
+              <p>Draft interpretation: 2-bar confirmed pivots, 120-candle lookback, completed close through 61.8% invalidates the swing; latest candle must retest and close outside the zone.</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label>Timeframe <select className="block w-full rounded border bg-background p-2" disabled={Boolean(busy)} value={strategy.keyLevelPreset.frame} onChange={e=>loadKeyLevel({...strategy.keyLevelPreset!,frame:e.target.value as KeyLevelConfig["frame"]})}><option value="both">H1 + H4</option><option>H1</option><option>H4</option></select></label>
+                <label>Direction <select className="block w-full rounded border bg-background p-2" disabled={Boolean(busy)} value={strategy.keyLevelPreset.side} onChange={e=>loadKeyLevel({...strategy.keyLevelPreset!,side:e.target.value as KeyLevelConfig["side"]})}><option value="both">Long + Short</option><option value="long">Long</option><option value="short">Short</option></select></label>
+                <label>Zone tolerance (%) <input key={strategy.keyLevelPreset.tolerancePct} type="number" min="0.001" max="2" step="0.001" defaultValue={strategy.keyLevelPreset.tolerancePct} disabled={Boolean(busy)} className="block w-full rounded border bg-background p-2" onBlur={e=>{const v=Number(e.target.value);if(v>=0.001&&v<=2)loadKeyLevel({...strategy.keyLevelPreset!,tolerancePct:v});else e.target.value=String(strategy.keyLevelPreset!.tolerancePct);}} /></label>
+                <label>SL buffer (%) <input key={strategy.keyLevelPreset.bufferPct} type="number" min="0.001" max="2" step="0.001" defaultValue={strategy.keyLevelPreset.bufferPct} disabled={Boolean(busy)} className="block w-full rounded border bg-background p-2" onBlur={e=>{const v=Number(e.target.value);if(v>=0.001&&v<=2)loadKeyLevel({...strategy.keyLevelPreset!,bufferPct:v});else e.target.value=String(strategy.keyLevelPreset!.bufferPct);}} /></label>
+              </div>
+              <p className="text-muted-foreground">Requires permitted recent H1/H4 OHLC CSV data, at least 200 completed candles per timeframe. No automatic orders. Preset checks run locally on the application server; external AI review is disabled for this preset.</p>
+            </div>}
+          </div>
           <Textarea
             id="setup-strategy"
             value={text}
@@ -214,7 +237,7 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
         </div>
 
         <section className="space-y-2 rounded-lg border p-4">
-          <div className="flex items-center gap-2 font-semibold"><Upload className="size-4 text-primary"/> Optional OHLC candle data</div>
+          <div className="flex items-center gap-2 font-semibold"><Upload className="size-4 text-primary"/> {strategy?.keyLevelPreset ? "Required OHLC candle data" : "Optional OHLC candle data"}</div>
           <p className="text-xs text-muted-foreground">For candle-based EMA, Fibonacci, S&amp;D, BOS, trendlines, ATR and volume, upload your own permitted completed candles (M1–W1). ECB reference rates are not candles.</p>
           <p className="font-mono break-all text-xs text-muted-foreground">instrument,timeframe,time,open,high,low,close,volume</p>
           <p className="text-xs text-muted-foreground">Time: UTC ISO timestamp ending in Z or Unix seconds/milliseconds. Volume is optional; missing volume remains unavailable. Maximum 2 MB; up to 2,000 candles per instrument/timeframe.</p>
@@ -226,7 +249,7 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
           </>}
         </section>
 
-        {strategy && (
+        {strategy && !strategy.keyLevelPreset && (
             <section className="space-y-2 rounded-lg border p-4">
               <h3 className="font-semibold">
                 Review scan rules · <span className="capitalize">{strategy.direction}</span>
@@ -282,7 +305,7 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
               {[
                 ["Scanned markets", rows.length],
                 ["Measured matches", matched.length],
-                ["AI team agreement", confirmed],
+                [strategy?.keyLevelPreset ? "External AI review (disabled)" : "AI team agreement", confirmed],
               ].map(([label, value]) => (
                 <div key={label} className="rounded-lg border p-3">
                   <p className="text-xs text-muted-foreground">{label}</p>
@@ -290,18 +313,18 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
                 </div>
               ))}
             </div>
-            {pending.length > 0 && strategy && !busy && (
+            {pending.length > 0 && strategy && !strategy.keyLevelPreset && !busy && (
               <Button type="button" variant="outline" onClick={() => reviewPairs(pending.slice(0, MAX_TEAM_BATCH).map(({ instrument }) => instrument), strategy)}>
                 Review next {Math.min(pending.length, MAX_TEAM_BATCH)} matching instruments
               </Button>
             )}
-            {[...rows].sort((a, b) => Number(b.status === "match") - Number(a.status === "match")).map(({ instrument, latest, status, checks }) => {
+            {[...rows].sort((a, b) => Number(b.status === "match") - Number(a.status === "match")).map(({ instrument, latest, status, checks, direction }) => {
               const review = reviews[instrument];
               const passes = checks.filter(({ passed }) => passed === true).length;
               return (
                 <details key={instrument} className="rounded-xl border p-4" open={status === "match" || Boolean(review) || undefined}>
                   <summary className="cursor-pointer text-sm font-medium">
-                    <span className="font-semibold">{instrument}</span> · {status === "unavailable" ? "Incomplete strategy or market evidence" : status === "match" ? "Measured match" : "No match"}
+                    <span className="font-semibold">{instrument}</span>{direction && ` · ${direction.toUpperCase()}`} · {status === "unavailable" ? "Incomplete strategy or market evidence" : status === "match" ? "Measured match" : "No match"}
                     {latest && ` · ${latest.date} · ${number.format(latest.rate)}`}
                   </summary>
                   <div className="mt-3 space-y-3">
@@ -354,7 +377,7 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
                         </div>
                       </div>
                     )}
-                    {strategy && (
+                    {strategy && !strategy.keyLevelPreset && (
                       <Button type="button" size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => reviewPairs([instrument], strategy)}>
                         {reviewing.includes(instrument) ? "Reviewing…" : review ? "Re-run team review" : "Analyze with all AI agents"}
                       </Button>
@@ -370,3 +393,4 @@ export function SetupScanner({ entryRules }: { entryRules: string }) {
     </Panel>
   );
 }
+

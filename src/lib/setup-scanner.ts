@@ -38,10 +38,17 @@ const rule = z.object({
 
 export const setupStrategy = z.object({
   direction: z.enum(["long", "short", "unspecified"]),
+  keyLevelPreset: z.object({
+    frame: z.enum(["H1", "H4", "both"]),
+    side: z.enum(["long", "short", "both"]),
+    tolerancePct: z.number().min(0.001).max(2),
+    bufferPct: z.number().min(0.001).max(2),
+  }).optional(),
   rules: z.array(rule).max(20),
   unresolved: z.array(z.string().trim().min(1).max(300)).max(20),
-});
+}).refine(value => !value.keyLevelPreset || (value.rules.length === 0 && value.unresolved.length === 0), "Preset cannot be combined with unrelated mandatory conditions.");
 export type SetupStrategy = z.infer<typeof setupStrategy>;
 export type Operand = z.infer<typeof operand>;
 export type SetupRule = SetupStrategy["rules"][number];
 export { describeSetupRule, evaluateSetup } from "./setup-scanner-engine";
+

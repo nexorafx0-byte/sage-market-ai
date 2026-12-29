@@ -34,11 +34,13 @@ export async function compileSetupStrategy(text: string) {
       maxRetries: 0,
       providerOptions: { openai: { forceReasoning: true, reasoningEffort: "low", store: false } },
     });
-    return setupStrategy.parse(JSON.parse(result.text));
+    const parsed = JSON.parse(result.text);
+    return setupStrategy.parse({ direction: parsed.direction, rules: parsed.rules, unresolved: parsed.unresolved });
   } catch {
     throw new Error(
       "AI could not interpret this strategy. Try describing each entry rule on a separate line.",
     );
   }
 }
+
 
