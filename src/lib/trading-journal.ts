@@ -1,4 +1,4 @@
-import { calendarDay, calendarWeek, addCalendarDays } from "./economic-calendar";
+import { calendarDay, calendarWeek, calendarMonth, addCalendarDays } from "./economic-calendar";
 
 export const outcomes = ["Open", "Win", "Loss", "BE"] as const;
 export type Outcome = (typeof outcomes)[number];
@@ -30,9 +30,33 @@ export function journalDate(date: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : calendarDay(new Date(date));
 }
 
+export const JOURNAL_REVIEW_YEAR = "2027";
+export const journalMonths = Array.from({ length: 12 }, (_, index) => {
+  const value = `${JOURNAL_REVIEW_YEAR}-${String(index + 1).padStart(2, "0")}`;
+  const label = new Intl.DateTimeFormat("en", { month: "long", timeZone: "UTC" }).format(
+    new Date(`${value}-01T12:00:00Z`),
+  );
+  return { value, label };
+});
+
 export function reviewPeriod(today: string, period: string) {
   if (period === "all") return null;
+  if (period === JOURNAL_REVIEW_YEAR) {
+    return { start: `${period}-01-01`, end: `${period}-12-31` };
+  }
+  if (journalMonths.some((month) => month.value === period)) {
+    return calendarMonth(`${period}-01`);
+  }
   return calendarWeek(period === "last-week" ? addCalendarDays(today, -7) : today);
+}
+
+export function tradesInPeriod(trades: JournalTrade[], today: string, period: string) {
+  const range = reviewPeriod(today, period);
+  if (!range) return trades;
+  return trades.filter((trade) => {
+    const day = journalDate(trade.date);
+    return day >= range.start && day <= range.end;
+  });
 }
 
 export function numberFromJournal(value?: string) {
@@ -78,6 +102,8 @@ export function summarizeJournal(trades: JournalTrade[]) {
     open: trades.length - closed.length,
     winRate: wins + losses ? (100 * wins) / (wins + losses) : null,
     pnl: pnl.length ? sum(pnl) : null,
+    grossProfit: pnl.length ? sum(pnl.filter((value) => value > 0)) : null,
+    grossLoss: pnl.length ? sum(pnl.filter((value) => value < 0)) : null,
     pnlCount: pnl.length,
     closed: closed.length,
     averageReward: ratios.length ? sum(ratios) / ratios.length : null,

@@ -8,13 +8,16 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { calendarDay } from "@/lib/economic-calendar";
 import {
+  JOURNAL_REVIEW_YEAR,
   journalDate,
+  journalMonths,
   numberFromJournal,
   outcomes,
   plannedReward,
   reviewPeriod,
   safeChartLink,
   summarizeJournal,
+  tradesInPeriod,
   type JournalTrade,
   type Outcome,
 } from "@/lib/trading-journal";
@@ -25,7 +28,7 @@ export const Route = createFileRoute("/journal")({
       { title: "Journal — MARKETMIND" },
       {
         name: "description",
-        content: "Log trades, review weekly performance and track your trading plan.",
+        content: "Log trades, review weekly, monthly and yearly performance and track your trading plan.",
       },
     ],
   }),
@@ -64,7 +67,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 function JournalPage() {
   const [trades, setTrades] = useState<JournalTrade[]>([]);
   const [ready, setReady] = useState(false);
-  const [period, setPeriod] = useState("week");
+  const [period, setPeriod] = useState(JOURNAL_REVIEW_YEAR);
   const [account, setAccount] = useState("");
   const [outcome, setOutcome] = useState("");
   const [pair, setPair] = useState("");
@@ -138,35 +141,50 @@ function JournalPage() {
     if (save(next)) {
       setForm(null);
       const range = reviewPeriod(calendarDay(new Date()), period);
-      if (range && (saved.date < range.start || saved.date > range.end)) setPeriod("all");
+      if (range && (saved.date < range.start || saved.date > range.end)) {
+        const savedMonth = saved.date.slice(0, 7);
+        setPeriod(journalMonths.some((month) => month.value === savedMonth) ? savedMonth : "all");
+      }
       if (account && saved.account !== account) setAccount("");
       if (outcome && saved.result !== outcome) setOutcome("");
       if (!saved.pair.includes(pair.trim().toUpperCase())) setPair("");
     }
   }
 
-  const range = ready ? reviewPeriod(calendarDay(new Date()), period) : null;
+  const today = calendarDay(new Date());
+  const range = ready ? reviewPeriod(today, period) : null;
   const accounts = [
     ...new Set(trades.flatMap((trade) => (trade.account ? [trade.account] : []))),
   ].sort();
-  const shown = trades
-    .filter((trade) => {
-      const day = journalDate(trade.date);
-      return (
-        (!range || (day >= range.start && day <= range.end)) &&
-        (!account || trade.account === account) &&
-        (!outcome || trade.result === outcome) &&
-        trade.pair.includes(pair.trim().toUpperCase())
-      );
-    })
+  const filtered = trades.filter(
+    (trade) =>
+      (!account || trade.account === account) &&
+      (!outcome || trade.result === outcome) &&
+      trade.pair.includes(pair.trim().toUpperCase()),
+  );
+  const shown = tradesInPeriod(filtered, today, period)
+    .slice()
     .sort((a, b) => journalDate(b.date).localeCompare(journalDate(a.date)));
   const stats = summarizeJournal(shown);
+  const annualTrades = tradesInPeriod(filtered, today, JOURNAL_REVIEW_YEAR);
+  const annualStats = summarizeJournal(annualTrades);
+  const monthlyStats = journalMonths.map((month) => ({
+    ...month,
+    stats: summarizeJournal(tradesInPeriod(annualTrades, today, month.value)),
+  }));
+  const pnlText = (value: number | null) => (value === null ? "—" : money.format(value));
+  const pnlColor = (value: number | null) =>
+    value === null || value === 0
+      ? "text-muted-foreground"
+      : value > 0
+        ? "text-success"
+        : "text-destructive";
 
   return (
     <>
       <PageHeader
         title="Trading Journal"
-        subtitle="Record your trades and review how closely you followed your plan."
+        subtitle="Record trades and review monthly and annual performance."
         actions={
           <Button disabled={!ready} onClick={() => edit(emptyTrade())}>
             <Plus /> Add trade
@@ -372,6 +390,14 @@ function JournalPage() {
                 <option value="week">This week</option>
                 <option value="last-week">Last week</option>
                 <option value="all">All time</option>
+                <optgroup label={JOURNAL_REVIEW_YEAR}>
+                  <option value={JOURNAL_REVIEW_YEAR}>Full year {JOURNAL_REVIEW_YEAR}</option>
+                  {journalMonths.map((month) => (
+                    <option key={month.value} value={month.value}>
+                      {month.label} {JOURNAL_REVIEW_YEAR}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </Field>
             <Field label="Account">
@@ -406,7 +432,70 @@ function JournalPage() {
               </select>
             </Field>
           </div>
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-6">
+          <div className="mb-4 rounded-lg border border-border p-3 sm:p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold">2027 performance</h3>
+                <p className="text-xs text-muted-foreground">
+                  Select a month or the full year to review trades. Account, market and result filters apply.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant={period === JOURNAL_REVIEW_YEAR ? "default" : "outline"}
+                aria-pressed={period === JOURNAL_REVIEW_YEAR}
+                onClick={() => setPeriod(JOURNAL_REVIEW_YEAR)}
+              >
+                Full year 2027
+              </Button>
+            </div>
+            <div className="mb-3 grid gap-2 sm:grid-cols-3">
+              <div className="rounded-md bg-secondary/40 p-3">
+                <p className="text-xs text-muted-foreground">Annual net P/L</p>
+                <p className={`mt-1 break-words font-mono text-lg font-semibold ${pnlColor(annualStats.pnl)}`}>
+                  {pnlText(annualStats.pnl)}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {annualStats.pnlCount} / {annualStats.closed} closed trades with P/L
+                </p>
+              </div>
+              <div className="rounded-md bg-secondary/40 p-3">
+                <p className="text-xs text-muted-foreground">Annual gross profit</p>
+                <p className={`mt-1 break-words font-mono text-lg font-semibold ${pnlColor(annualStats.grossProfit)}`}>
+                  {pnlText(annualStats.grossProfit)}
+                </p>
+              </div>
+              <div className="rounded-md bg-secondary/40 p-3">
+                <p className="text-xs text-muted-foreground">Annual gross loss</p>
+                <p className={`mt-1 break-words font-mono text-lg font-semibold ${pnlColor(annualStats.grossLoss)}`}>
+                  {pnlText(annualStats.grossLoss)}
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+              {monthlyStats.map((month) => (
+                <button
+                  key={month.value}
+                  type="button"
+                  aria-pressed={period === month.value}
+                  onClick={() => setPeriod(month.value)}
+                  className={`min-w-0 rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${period === month.value ? "border-primary bg-primary/10" : "border-border hover:bg-secondary/50"}`}
+                >
+                  <span className="block text-xs font-medium text-foreground">{month.label}</span>
+                  <span className={`mt-1 block break-words font-mono text-sm font-semibold ${pnlColor(month.stats.pnl)}`}>
+                    {pnlText(month.stats.pnl)}
+                  </span>
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    {month.stats.pnlCount} / {month.stats.closed} with P/L
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="mb-2 text-xs font-medium text-muted-foreground">
+            Selected period{range ? `: ${range.start} – ${range.end}` : ": All time"}
+          </div>
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-4">
             <Stat
               label="Trades"
               value={String(shown.length)}
@@ -428,6 +517,18 @@ function JournalPage() {
                     ? "positive"
                     : "negative"
               }
+            />
+            <Stat
+              label="Gross profit"
+              value={pnlText(stats.grossProfit)}
+              tone="positive"
+              delta="Sum of positive P/L"
+            />
+            <Stat
+              label="Gross loss"
+              value={pnlText(stats.grossLoss)}
+              tone="negative"
+              delta="Sum of negative P/L"
             />
             <Stat
               label="Average planned R:R"
